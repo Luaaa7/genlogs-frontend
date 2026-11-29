@@ -14,6 +14,14 @@ const REGLAS_PDF = {
   tamanioMaximoBytes: TAMANIO_MAXIMO_BYTES.documento,
 }
 
+/** El backend responde con el nombre de la regla de la base; aquí se dice en palabras claras. */
+function mensajeConfirmar(error: unknown): string {
+  const texto = mensajeError(error, 'No se pudo confirmar la OC.')
+  return texto.includes('ck_orden_compra_fechas')
+    ? 'La fecha de emisión de la OC no puede ser posterior a la fecha en que se recibió la orden.'
+    : texto
+}
+
 /** Subida del PDF y datos leídos. Se abre desde la lista o desde el detalle de la cotización. */
 export function OcMineraPanel({ orden, onCerrar, puedeEditar: puedeEditarForzado }: { orden: OrdenCompra; onCerrar: () => void; puedeEditar?: boolean }) {
   const puedeCrearOc = usePermisos().puedeCrear('pedidosOc')
@@ -89,8 +97,8 @@ export function OcMineraPanel({ orden, onCerrar, puedeEditar: puedeEditarForzado
           orden={orden}
           puedeEditar={puedeEditar}
           confirmando={confirmar.isPending}
-          error={confirmar.error ? mensajeError(confirmar.error, 'No se pudo confirmar la OC.') : null}
-          onConfirmar={(body) => confirmar.mutate(body)}
+          error={confirmar.error ? mensajeConfirmar(confirmar.error) : null}
+          onConfirmar={(body) => confirmar.mutate(body, { onSuccess: onCerrar })}
         />
       </div>
     </Ventana>
