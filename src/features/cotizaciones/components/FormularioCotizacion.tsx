@@ -82,7 +82,9 @@ export function FormularioCotizacion({ modo, valoresIniciales, monedaBloqueada =
       ...data,
       ...(solicitud != null ? { idSolicitud: solicitud } : {}),
       detalles: data.detalles.map((d) => {
-        const { tipoItem: _tipoItem, margenMinimo: _margenMinimo, ...linea } = d
+        const linea = { ...d }
+        delete linea.tipoItem
+        delete linea.margenMinimo
         const base = {
           ...linea,
           costoUnitario: typeof linea.costoUnitario === 'number' && Number.isFinite(linea.costoUnitario) ? linea.costoUnitario : null,

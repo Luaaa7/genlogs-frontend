@@ -1,4 +1,4 @@
-import { useEffect, useId, useState } from 'react'
+import { useId, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FuenteCostoItem, RegistrarCostoItemRequest, SolicitudItemInterno } from '@/api/contratos/solicitudes'
 import { FUENTES_COSTO_ITEM, type Origen } from '@/api/contratos'
@@ -59,6 +59,14 @@ function formDe(item: SolicitudItemInterno): FormCosto {
   }
 }
 
+function filasDe(items: SolicitudItemInterno[]): Record<number, FormCosto> {
+  return Object.fromEntries(items.map((i) => [i.idItem, formDe(i)]))
+}
+
+function claveItems(items: SolicitudItemInterno[]): string {
+  return items.map((i) => `${i.idItem}:${i.tieneCosto}:${i.costoPuestoLima}:${i.fuente}:${i.origen}:${i.moneda}`).join('|')
+}
+
 export type CostoItemAGuardar = RegistrarCostoItemRequest & { idItem: number }
 
 interface Props {
@@ -70,14 +78,16 @@ interface Props {
 }
 
 export function CostoPorItemPanel({ items, ocupado, puedeGuardar, error, onGuardar }: Props) {
-  const [filas, setFilas] = useState<Record<number, FormCosto>>(() => Object.fromEntries(items.map((i) => [i.idItem, formDe(i)])))
+  const [filas, setFilas] = useState<Record<number, FormCosto>>(() => filasDe(items))
+  const [clave, setClave] = useState(() => claveItems(items))
   const [intento, setIntento] = useState(false)
   const { data: escala, isFetched } = useEscalaMargenes()
   const escalaVacia = isFetched && (!escala || escala.productos.length === 0)
-
-  useEffect(() => {
-    setFilas(Object.fromEntries(items.map((i) => [i.idItem, formDe(i)])))
-  }, [items])
+  const claveActual = claveItems(items)
+  if (claveActual !== clave) {
+    setClave(claveActual)
+    setFilas(filasDe(items))
+  }
 
   function cambiar(id: number, parcial: Partial<FormCosto>) {
     setFilas((prev) => ({ ...prev, [id]: { ...prev[id], ...parcial } as FormCosto }))
