@@ -25,8 +25,12 @@ describe("BarraEstadosPedido (P9: solo estados, sin fechas ni horas)", () => {
     expect(screen.getByRole("status").textContent).toMatch(/cancelada/i)
   })
 
-  it("si no se pudo cotizar lo explica en lugar de la barra", () => {
-    render(<BarraEstadosPedido estado="RECHAZADA" />)
-    expect(screen.getByRole("status").textContent).toMatch(/no se pudo cotizar/i)
+  it("si no se pudo cotizar lo explica en lugar de la barra, sin verse como un fallo técnico", () => {
+    render(<BarraEstadosPedido estado="RECHAZADA" mensaje="No encontramos este repuesto para cotizarlo." />)
+    expect(screen.queryByRole("list")).toBeNull()
+    const aviso = screen.getByRole("status")
+    expect(aviso.textContent).toMatch(/no pudimos cotizar tu solicitud/i)
+    expect(aviso.textContent).toMatch(/no encontramos este repuesto/i)
+    expect(aviso.textContent).not.toMatch(/error|falló|técnic/i)
   })
 })

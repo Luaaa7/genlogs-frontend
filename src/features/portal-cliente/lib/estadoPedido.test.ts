@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { ETAPAS_PEDIDO, etapaDelPedido, etiquetaEstado, esEstadoFinalSinCotizar, puedeCancelar, resumenCotizacion } from "./estadoPedido"
+import { ETAPAS_PEDIDO, detalleEstadoFinal, etapaDelPedido, etiquetaEstado, esEstadoFinalSinCotizar, puedeCancelar, resumenCotizacion, tituloEstadoFinal } from "./estadoPedido"
 
 describe("estados del pedido que ve el cliente", () => {
   it("la barra tiene 4 etapas en orden", () => {
@@ -26,6 +26,13 @@ describe("estados del pedido que ve el cliente", () => {
     expect(etiquetaEstado("EN_ESPERA_TERCERO")).toBe("En espera de proveedor")
     expect(etiquetaEstado("RECHAZADA")).toBe("No se pudo cotizar")
     expect(etiquetaEstado("CANCELADA")).toBe("Cancelada")
+  })
+
+  it("RECHAZADA se explica al cliente con el mensaje, no como un error técnico", () => {
+    expect(tituloEstadoFinal("RECHAZADA")).toBe("No pudimos cotizar tu solicitud")
+    expect(detalleEstadoFinal("RECHAZADA", "  No hay proveedor para este pedido.  ")).toBe("No hay proveedor para este pedido.")
+    expect(detalleEstadoFinal("RECHAZADA", null)).toMatch(/correo/i)
+    expect(tituloEstadoFinal("CANCELADA")).toBe("Cancelada")
   })
 
   it("un estado desconocido se muestra legible y no rompe la barra", () => {

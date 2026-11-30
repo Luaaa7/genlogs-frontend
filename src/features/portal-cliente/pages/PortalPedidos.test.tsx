@@ -342,4 +342,20 @@ describe("Detalle del pedido: su cotización", () => {
     expect(screen.queryByText(/estamos preparando tu cotización/i)).toBeNull()
     expect(screen.queryByRole("link", { name: "Ver mi cotización" })).toBeNull()
   })
+
+  it("si no se pudo cotizar muestra el mensaje al cliente, sin barra de etapas", async () => {
+    vi.spyOn(portalApi, "obtenerPedido").mockResolvedValue({
+      id: 8,
+      codigo: "SOL-2026-8",
+      fecha: "2026-11-10T10:00:00",
+      estado: "RECHAZADA",
+      asunto: "Filtros",
+      mensajeNoCotizable: "No encontramos este repuesto para cotizarlo en este momento.",
+    })
+    renderEn("/portal/pedidos/8")
+
+    expect(await screen.findByText(/no pudimos cotizar tu solicitud/i)).toBeTruthy()
+    expect(screen.getByText(/no encontramos este repuesto/i)).toBeTruthy()
+    expect(screen.queryByRole("list", { name: "Avance del pedido" })).toBeNull()
+  })
 })

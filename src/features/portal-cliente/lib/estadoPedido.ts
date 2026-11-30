@@ -31,6 +31,18 @@ export function avisoEstadoFinal(estado: string): string {
   return AVISO_FINAL[estado] ?? ""
 }
 
+/** Título del aviso final. RECHAZADA no se presenta como un fallo técnico. */
+export function tituloEstadoFinal(estado: string): string {
+  if (estado === "RECHAZADA") return "No pudimos cotizar tu solicitud"
+  return etiquetaEstado(estado)
+}
+
+/** Cuerpo del aviso: el mensaje para el cliente, o el texto genérico si no vino. */
+export function detalleEstadoFinal(estado: string, mensaje?: string | null): string {
+  if (estado === "RECHAZADA" && mensaje?.trim()) return mensaje.trim()
+  return avisoEstadoFinal(estado)
+}
+
 export function esEstadoFinalSinCotizar(estado: string): boolean {
   return estado in FINALES_SIN_COTIZAR
 }
