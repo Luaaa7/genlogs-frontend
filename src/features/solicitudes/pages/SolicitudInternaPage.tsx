@@ -43,6 +43,7 @@ function Detalle() {
   const location = useLocation()
   const fila = (location.state as { solicitud?: SolicitudInternaResponse } | null)?.solicitud ?? null
   const [cambiada, setSolicitud] = useState(() => solicitudDeRuta(id, fila))
+  const [enfocarCosto, setEnfocarCosto] = useState(false)
   const detalle = useDetalleSolicitud(id, cambiada === null)
   const solicitud = cambiada ?? detalle.data ?? null
   const { rol } = usePermisos()
@@ -111,7 +112,10 @@ function Detalle() {
         cargandoUsuarios={asignables.cargando}
         onIniciar={() => acciones.iniciar.mutate()}
         onPausar={(body) => acciones.pausar.mutate(body)}
-        onReanudar={() => acciones.reanudar.mutate()}
+        onReanudar={() => {
+          setEnfocarCosto(true)
+          acciones.reanudar.mutate()
+        }}
         onReclasificar={(tipo) => acciones.reclasificar.mutate(tipo)}
         onReasignar={(idUsuario) => acciones.reasignar.mutate(idUsuario)}
       />
@@ -122,6 +126,7 @@ function Detalle() {
           items={items.data}
           ocupado={ocupado}
           puedeGuardar={actuar}
+          enfocar={enfocarCosto}
           error={acciones.guardarCostos.error ? mensajeError(acciones.guardarCostos.error) : null}
           onGuardar={(cuerpo) => acciones.guardarCostos.mutate(cuerpo)}
         />

@@ -1,4 +1,4 @@
-import { useId, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FuenteCostoItem, RegistrarCostoItemRequest, SolicitudItemInterno } from '@/api/contratos/solicitudes'
 import { FUENTES_COSTO_ITEM, type Origen } from '@/api/contratos'
@@ -73,11 +73,13 @@ interface Props {
   items: SolicitudItemInterno[]
   ocupado: boolean
   puedeGuardar: boolean
+  enfocar?: boolean
   error: string | null
   onGuardar: (items: CostoItemAGuardar[]) => void
 }
 
-export function CostoPorItemPanel({ items, ocupado, puedeGuardar, error, onGuardar }: Props) {
+export function CostoPorItemPanel({ items, ocupado, puedeGuardar, enfocar, error, onGuardar }: Props) {
+  const ancla = useRef<HTMLElement>(null)
   const [filas, setFilas] = useState<Record<number, FormCosto>>(() => filasDe(items))
   const [clave, setClave] = useState(() => claveItems(items))
   const [intento, setIntento] = useState(false)
@@ -88,6 +90,14 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, error, onGuard
     setClave(claveActual)
     setFilas(filasDe(items))
   }
+
+  useLayoutEffect(() => {
+    if (!enfocar) return
+    const nodo = ancla.current
+    if (!nodo) return
+    if (typeof nodo.scrollIntoView === 'function') nodo.scrollIntoView({ behavior: 'smooth', block: 'start' })
+    nodo.focus()
+  }, [enfocar])
 
   function cambiar(id: number, parcial: Partial<FormCosto>) {
     setFilas((prev) => ({ ...prev, [id]: { ...prev[id], ...parcial } as FormCosto }))
@@ -123,7 +133,7 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, error, onGuard
   }
 
   return (
-    <section aria-labelledby="costo-item-t" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5">
+    <section ref={ancla} tabIndex={-1} aria-labelledby="costo-item-t" className="flex flex-col gap-4 rounded-xl border border-border bg-card p-5 outline-none">
       <div>
         <h2 id="costo-item-t" className="text-base font-semibold text-foreground">Costo por ítem</h2>
         <p className="mt-0.5 text-sm text-muted-foreground">El margen se ajusta después, en la cotización.</p>
