@@ -2,8 +2,10 @@ import React from 'react'
 import { useSearchParams } from 'react-router-dom'
 import type { CrearCotizacionFormData } from '@/lib/validators/cotizacion.schema'
 import { ErrorBanner } from '@/components/ui/ErrorBanner'
+import { useEscalaMargenes } from '@/features/configuracion/hooks/useMargenes'
 import { useDetalleSolicitud, useItemsSolicitud } from '@/features/solicitudes/hooks/useSolicitudInterna'
 import { valoresDesdeSolicitud } from '@/features/solicitudes/lib/cotizarDesdeSolicitud'
+import { useTipoCambio } from '@/features/tipo-cambio/hooks/useTipoCambio'
 import { FormularioCotizacion } from '../components/FormularioCotizacion'
 
 /**
@@ -17,12 +19,17 @@ export const NuevaCotizacionPage: React.FC = () => {
   const haysolicitud = Number.isInteger(solicitudDeUrl) && solicitudDeUrl > 0
   const detalle = useDetalleSolicitud(solicitudDeUrl, haysolicitud)
   const items = useItemsSolicitud(solicitudDeUrl, haysolicitud)
+  const escala = useEscalaMargenes()
+  const dia = useTipoCambio(haysolicitud)
 
-  if (haysolicitud && (detalle.isLoading || items.isLoading)) {
+  if (haysolicitud && (detalle.isLoading || items.isLoading || (escala.isLoading && !escala.data))) {
     return <p role="status" className="text-sm text-muted-foreground">Cargando la solicitud…</p>
   }
 
-  const desdeSolicitud = haysolicitud && detalle.data && items.data ? valoresDesdeSolicitud(detalle.data, items.data) : null
+  const tc = dia.data != null && dia.data.valor > 0 ? dia.data.valor : null
+  const desdeSolicitud = haysolicitud && detalle.data && items.data
+    ? valoresDesdeSolicitud(detalle.data, items.data, { escala: escala.data, moneda: 'PEN', tipoCambio: tc })
+    : null
 
   const valoresIniciales = desdeSolicitud?.valores ?? ({
     clienteId: Number.isInteger(clienteDeUrl) && clienteDeUrl > 0 ? clienteDeUrl : undefined,
@@ -44,7 +51,12 @@ export const NuevaCotizacionPage: React.FC = () => {
             ` Estos repuestos aún no están en el catálogo y falta elegirlos del catálogo (o crearlos): ${desdeSolicitud.pendientes.map((p) => p.descripcion).join(', ')}.`}
         </p>
       )}
-      <FormularioCotizacion modo="crear" valoresIniciales={valoresIniciales} idSolicitud={desdeSolicitud ? solicitudDeUrl : undefined} />
+      <FormularioCotizacion
+        modo="crear"
+        valoresIniciales={valoresIniciales}
+        idSolicitud={desdeSolicitud ? solicitudDeUrl : undefined}
+        nombresSinCosto={desdeSolicitud?.sinCosto}
+      />
     </div>
   )
 }

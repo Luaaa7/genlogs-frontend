@@ -12,6 +12,7 @@ import { MarcaObligatorio } from '@/components/ui/campo';
 import { cn } from '@/lib/utils/utils';
 import { SelectorCatalogoItem, type ItemCatalogo } from './SelectorCatalogoItem';
 import { AgregarItemModal } from './AgregarItemModal';
+import { RepuestoRapidoModal } from './RepuestoRapidoModal';
 
 interface CotizacionDetalleFormProps {
   moneda: string;
@@ -46,7 +47,7 @@ const etiquetaApilada = 'mb-1 block text-xs text-muted-foreground @2xl:sr-only';
  *  margen y precio de venta. Costo y margen calculan el precio; si se cambia el
  *  precio a mano, se recalcula el margen. */
 export const CotizacionDetalleForm: React.FC<CotizacionDetalleFormProps> = ({ moneda, editando = false, tipoCambio = null }) => {
-  const { verMargenes } = usePermisos()
+  const { verMargenes, editarCatalogos } = usePermisos()
   const { control, register, setValue, getValues, formState: { errors } } = useFormContext<CrearCotizacionFormData>();
   const { fields, append, remove } = useFieldArray({ control, name: 'detalles' });
   const [idsSinGuardar] = useState(() => {
@@ -64,6 +65,7 @@ export const CotizacionDetalleForm: React.FC<CotizacionDetalleFormProps> = ({ mo
 
   // "Agregar ítem" abre una ventana con el catálogo; el ítem entra a la lista ya completo.
   const [agregando, setAgregando] = useState(false);
+  const [catalogando, setCatalogando] = useState<number | null>(null);
   const agregarDetalle = () => setAgregando(true);
 
   // Al escribir se pierde el vínculo con el catálogo hasta que se elija una opción.
@@ -188,6 +190,18 @@ export const CotizacionDetalleForm: React.FC<CotizacionDetalleFormProps> = ({ mo
                       invalido={!!err?.producto}
                     />
                     {err?.producto && <p className="mt-1 text-xs text-destructive">{err.producto.message}</p>}
+                    {editarCatalogos && !d?.idProducto && !d?.idServicio && (d?.producto ?? '').trim().length > 0 && (
+                      <p className="mt-1 text-xs text-muted-foreground">
+                        <button
+                          type="button"
+                          onClick={() => setCatalogando(index)}
+                          className="font-medium text-accent underline-offset-2 hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          Agregar al catálogo
+                        </button>
+                        {' '}(opcional)
+                      </p>
+                    )}
                   </div>
 
                   <div>
@@ -308,6 +322,16 @@ export const CotizacionDetalleForm: React.FC<CotizacionDetalleFormProps> = ({ mo
           tipoCambio={tipoCambio}
           onAgregar={(item) => append(item)}
           onCerrar={() => setAgregando(false)}
+        />
+      )}
+      {catalogando != null && (
+        <RepuestoRapidoModal
+          nombreInicial={(detalles?.[catalogando]?.producto ?? '').trim()}
+          onCerrar={() => setCatalogando(null)}
+          onCreado={(nuevo) => {
+            elegirItem(catalogando, nuevo)
+            setCatalogando(null)
+          }}
         />
       )}
     </section>

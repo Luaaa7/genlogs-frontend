@@ -23,10 +23,15 @@ export function useCrearCotizacion(): UseMutationResult<
   return useMutation({
     mutationFn: (data: CreateCotizacionRequest) =>
       cotizacionesApi.crearCotizacion(data),
-    onSuccess: (data) => {
+    onSuccess: (data, variables) => {
       queryClient.invalidateQueries({ queryKey: ['cotizaciones'] });
       queryClient.invalidateQueries({ queryKey: ['cotizaciones-estadisticas'] });
       queryClient.setQueryData(['cotizaciones', data.id], data);
+      if (variables.idSolicitud != null) {
+        void queryClient.invalidateQueries({ queryKey: ['solicitud-detalle', variables.idSolicitud] })
+        void queryClient.invalidateQueries({ queryKey: ['solicitud-items', variables.idSolicitud] })
+        void queryClient.invalidateQueries({ queryKey: ['solicitudes-internas'] })
+      }
     },
     onError: (error) => {
       console.error('Error al crear cotización:', error);

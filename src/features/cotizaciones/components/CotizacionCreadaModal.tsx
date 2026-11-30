@@ -7,12 +7,13 @@ import { cotizacionesApi } from '@/api/cotizacionesApi'
 interface Props {
   id: number
   codigo: string
+  desdeSolicitud?: boolean
   onVer: () => void
   onOtra: () => void
 }
 
 /** Aviso de éxito al crear la cotización, con lo siguiente que se suele hacer. */
-export function CotizacionCreadaModal({ id, codigo, onVer, onOtra }: Props) {
+export function CotizacionCreadaModal({ id, codigo, desdeSolicitud = false, onVer, onOtra }: Props) {
   const [descargando, setDescargando] = useState(false)
   const [error, setError] = useState(false)
 
@@ -56,6 +57,7 @@ export function CotizacionCreadaModal({ id, codigo, onVer, onOtra }: Props) {
         </span>
         <p className="text-sm text-foreground">
           La cotización <strong className="tabular-nums">{codigo}</strong> se guardó correctamente como borrador.
+          {desdeSolicitud && <> La solicitud quedó Cotizada.</>}
         </p>
         {error && <p role="alert" className="text-sm text-destructive">No se pudo descargar el PDF. Inténtalo desde el detalle.</p>}
       </div>

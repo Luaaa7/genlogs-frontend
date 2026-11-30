@@ -14,6 +14,7 @@ import { mensajeError } from '@/lib/errores'
 import { usePermisos } from '@/lib/permisos'
 import { solicitudDeRuta } from '../api/solicitudesInternasApi'
 import { AccionesSolicitud } from '../components/AccionesSolicitud'
+import { CostoPorItemPanel } from '../components/CostoPorItemPanel'
 import { HistorialSolicitud } from '../components/HistorialSolicitud'
 import { ItemsSolicitud } from '../components/ItemsSolicitud'
 import { useAsignables } from '../hooks/useAsignables'
@@ -51,8 +52,9 @@ function Detalle() {
   const historial = useHistorialSolicitud(id, solicitud !== null)
   const items = useItemsSolicitud(id, solicitud !== null)
   const asignables = useAsignables(esJefe && solicitud !== null)
-  const errorAccion = acciones.iniciar.error ?? acciones.pausar.error ?? acciones.reanudar.error ?? acciones.reclasificar.error ?? acciones.reasignar.error
-  const ocupado = acciones.iniciar.isPending || acciones.pausar.isPending || acciones.reanudar.isPending || acciones.reclasificar.isPending || acciones.reasignar.isPending
+  const errorAccion = acciones.iniciar.error ?? acciones.pausar.error ?? acciones.reanudar.error ?? acciones.reclasificar.error ?? acciones.reasignar.error ?? acciones.guardarCostos.error
+  const ocupado = acciones.iniciar.isPending || acciones.pausar.isPending || acciones.reanudar.isPending || acciones.reclasificar.isPending || acciones.reasignar.isPending || acciones.guardarCostos.isPending
+  const mostrarCosto = solicitud?.estado === 'EN_REVISION'
 
   if (!solicitud) {
     if (detalle.isError) {
@@ -115,6 +117,15 @@ function Detalle() {
       />
       {items.isError && <ErrorBanner message="No se pudieron cargar los ítems." error={items.error} onRetry={() => items.refetch()} />}
       {items.data && <ItemsSolicitud items={items.data} buscar={solicitud.estado === 'EN_REVISION'} />}
+      {mostrarCosto && items.data && (
+        <CostoPorItemPanel
+          items={items.data}
+          ocupado={ocupado}
+          puedeGuardar={actuar}
+          error={acciones.guardarCostos.error ? mensajeError(acciones.guardarCostos.error) : null}
+          onGuardar={(cuerpo) => acciones.guardarCostos.mutate(cuerpo)}
+        />
+      )}
       {historial.isError && <ErrorBanner message="No se pudo cargar el historial." error={historial.error} />}
       {historial.data && <HistorialSolicitud eventos={historial.data} />}
     </div>

@@ -1,5 +1,5 @@
 import type { PageResponse } from '@/types/common.types'
-import type { CanalSolicitud, EstadoSolicitud, TipoPlazo } from './enumeraciones'
+import type { CanalSolicitud, EstadoSolicitud, Origen, TipoPlazo } from './enumeraciones'
 
 /**
  * Contrato del endpoint unico de solicitudes (Paso 0). Lo implementa BE-B
@@ -64,7 +64,8 @@ export interface SolicitudCreadaResponse {
  *   GET   /solicitudes/{id}                SolicitudInternaResponse (abre el detalle sin pasar por la lista)
  *   PATCH /solicitudes/{id}/cotizacion     VincularCotizacionRequest: liga la cotización creada desde la solicitud
  *   GET   /solicitudes/{id}/historial      EventoSolicitud[]
- *   GET   /solicitudes/{id}/items          ItemIdentificacion[] (solo lectura; el PUT de N.º de parte no se usa aquí)
+ *   GET   /solicitudes/{id}/items          ItemIdentificacionResponse[] (idItem, tieneCosto, costoPuestoLima en soles)
+ *   PUT   /solicitudes/{id}/items/{idItem}/costo  RegistrarCostoItemRequest. Solo EN_REVISION. Asistente Logístico o Jefe.
  */
 export const rutaSolicitudIniciar = (id: number) => `${RUTA_SOLICITUDES}/${id}/iniciar`
 export const rutaSolicitudPausar = (id: number) => `${RUTA_SOLICITUDES}/${id}/pausar`
@@ -75,6 +76,28 @@ export const rutaSolicitudHistorial = (id: number) => `${RUTA_SOLICITUDES}/${id}
 export const rutaSolicitudDetalle = (id: number) => `${RUTA_SOLICITUDES}/${id}`
 export const rutaSolicitudCotizacion = (id: number) => `${RUTA_SOLICITUDES}/${id}/cotizacion`
 export const rutaSolicitudItems = (id: number) => `${RUTA_SOLICITUDES}/${id}/items`
+export const rutaSolicitudItemCosto = (id: number, idItem: number) => `${RUTA_SOLICITUDES}/${id}/items/${idItem}/costo`
+
+/**
+ * Valores que acepta RegistrarCostoItemRequest.fuente (el backend normaliza
+ * "Proveedor local" / PROVEEDORLOCAL a PROVEEDOR). GET devuelve el código.
+ * Si es OTRO, el nombre libre va en fuenteDetalle (máx. 80).
+ */
+export const FUENTES_COSTO_ITEM = ['PROVEEDOR', 'EBAY', 'AMAZON', 'ALIEXPRESS', 'ALIBABA', 'OTRO'] as const
+export type FuenteCostoItem = (typeof FUENTES_COSTO_ITEM)[number]
+
+/** Espejo de RegistrarCostoItemRequest. Flete, seguro y aduana van en soles. */
+export interface RegistrarCostoItemRequest {
+  fuente: FuenteCostoItem | string
+  fuenteDetalle?: string | null
+  precio: number
+  moneda: string
+  tipoCambio?: number | null
+  flete?: number | null
+  seguro?: number | null
+  aduana?: number | null
+  origen: Origen
+}
 
 /** Cotización recién creada desde la solicitud. */
 export interface VincularCotizacionRequest {
@@ -113,7 +136,21 @@ export interface ItemIdentificacion {
   confirmado: boolean
   confirmadoPor: string | null
   fechaConfirmacion: string | null
+  idServicio?: number | null
+  idUnidadMedida?: number | null
+  marcaTexto?: string | null
+  /** Referencia vigente. Nulo si todavía no hay costo. */
+  idSourcing?: number | null
+  fuente?: FuenteCostoItem | string | null
+  fuenteDetalle?: string | null
+  moneda?: string | null
+  costoPuestoLima?: number | null
+  origen?: Origen | null
+  tieneCosto?: boolean
 }
+
+/** Lo que usa el panel de costo. GET /items trae ItemIdentificacion, que cubre estos campos. */
+export type SolicitudItemInterno = Pick<ItemIdentificacion, 'idItem' | 'descripcion' | 'cantidad'> & Partial<ItemIdentificacion>
 
 /** tipo llega como texto. fecha: ISO sin zona horaria. */
 export interface EventoSolicitud {

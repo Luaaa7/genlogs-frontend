@@ -41,9 +41,10 @@ describe('rutaCotizarDesde', () => {
 })
 
 describe('valoresDesdeSolicitud', () => {
-  it('trae el cliente y los repuestos del catálogo con su cantidad', () => {
+  it('trae el cliente, liga idSolicitud y los ítems con su cantidad', () => {
     const { valores, pendientes } = valoresDesdeSolicitud(solicitud(), [item()])
     expect(valores.clienteId).toBe(4)
+    expect(valores.idSolicitud).toBe(7)
     expect(valores.detalles).toHaveLength(1)
     expect(valores.detalles[0]).toMatchObject({ producto: 'Filtro de aire', idProducto: 9, tipoItem: 'producto', cantidad: 2 })
     expect(pendientes).toEqual([])
@@ -54,11 +55,35 @@ describe('valoresDesdeSolicitud', () => {
     expect(valores.detalles[0].precioUnitario).toBeUndefined()
   })
 
-  it('los repuestos que no están en el catálogo quedan como pendientes de elegir', () => {
+  it('los repuestos que no están en el catálogo entran como línea descriptiva y quedan pendientes de catálogo', () => {
     const sinCatalogo = item({ idItem: 2, descripcion: 'Sello de goma', idProducto: null, numeroParte: null })
     const { valores, pendientes } = valoresDesdeSolicitud(solicitud(), [item(), sinCatalogo])
-    expect(valores.detalles).toHaveLength(1)
+    expect(valores.detalles).toHaveLength(2)
+    expect(valores.detalles[1]).toMatchObject({ producto: 'Sello de goma', descripcion: 'Sello de goma' })
+    expect(valores.detalles[1]?.idProducto).toBeUndefined()
     expect(pendientes.map((p) => p.descripcion)).toEqual(['Sello de goma'])
+  })
+
+  it('si hay costo puesto en Lima precarga costo, margen y precio, y convierte a USD', () => {
+    const conCosto = item({ costoPuestoLima: 400, tieneCosto: true, origen: 'NACIONAL', idSourcing: 15 })
+    const escala = {
+      productos: [
+        { costoDesde: 0, costoHasta: 100, margenSugerido: 40, margenMinimo: 30 },
+        { costoDesde: 100, costoHasta: null, margenSugerido: 25, margenMinimo: 15 },
+      ],
+      servicios: [],
+    }
+    const enSoles = valoresDesdeSolicitud(solicitud(), [conCosto], { escala, moneda: 'PEN' })
+    expect(enSoles.valores.detalles[0]).toMatchObject({
+      costoUnitario: 400,
+      margenPorcentaje: 25,
+      precioUnitario: 533.33,
+      origen: 'NACIONAL',
+      idSourcing: 15,
+    })
+    const enDolares = valoresDesdeSolicitud(solicitud(), [conCosto], { escala, moneda: 'USD', tipoCambio: 4 })
+    expect(enDolares.valores.detalles[0]?.costoUnitario).toBe(100)
+    expect(enDolares.sinCosto).toEqual([])
   })
 
   it('en las observaciones va el código de la solicitud, sin datos del cliente', () => {

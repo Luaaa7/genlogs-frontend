@@ -11,7 +11,6 @@ import { crearCotizacionSchema, type CrearCotizacionFormData } from '@/lib/valid
 import { mensajeError } from '@/lib/errores'
 import { avisar } from '@/lib/avisos'
 import type { CreateCotizacionRequest, UpdateCotizacionRequest } from '@/types/cotizacion.types'
-import { solicitudesInternasApi } from '@/features/solicitudes/api/solicitudesInternasApi'
 import { useClientes } from '@/features/clientes-proveedores/hooks/useClientes'
 import { useIgvVigente } from '@/features/configuracion/hooks/useIgv'
 import { useTipoCambio } from '@/features/tipo-cambio/hooks/useTipoCambio'
@@ -32,10 +31,12 @@ interface Props {
   idCotizacion?: number
   /** Solicitud de la que nace la cotización: al crearla se liga con ella. */
   idSolicitud?: number
+  /** Descripciones de ítems de la solicitud que llegaron sin costo. */
+  nombresSinCosto?: string[]
 }
 
 /** Alta y edición comparten el formulario, el resumen y la confirmación. */
-export function FormularioCotizacion({ modo, valoresIniciales, monedaBloqueada = false, tipoCambioGuardado = null, idCotizacion, idSolicitud }: Props) {
+export function FormularioCotizacion({ modo, valoresIniciales, monedaBloqueada = false, tipoCambioGuardado = null, idCotizacion, idSolicitud, nombresSinCosto = [] }: Props) {
   const navigate = useNavigate()
   const { data: clientes = [], isLoading: cargandoClientes } = useClientes({})
   const methods = useForm<CrearCotizacionFormData>({
@@ -76,13 +77,24 @@ export function FormularioCotizacion({ modo, valoresIniciales, monedaBloqueada =
   ].filter(Boolean) as string[]
 
   function cuerpoDe(data: CrearCotizacionFormData): UpdateCotizacionRequest {
+    const solicitud = data.idSolicitud ?? idSolicitud
     const cuerpo: UpdateCotizacionRequest = {
       ...data,
-      detalles: data.detalles.map((d) => ({
-        ...d,
-        costoUnitario: typeof d.costoUnitario === 'number' && Number.isFinite(d.costoUnitario) ? d.costoUnitario : null,
-        margenPorcentaje: typeof d.margenPorcentaje === 'number' && Number.isFinite(d.margenPorcentaje) ? d.margenPorcentaje : null,
-      })),
+      ...(solicitud != null ? { idSolicitud: solicitud } : {}),
+      detalles: data.detalles.map((d) => {
+        const { tipoItem: _tipoItem, margenMinimo: _margenMinimo, ...linea } = d
+        const base = {
+          ...linea,
+          costoUnitario: typeof linea.costoUnitario === 'number' && Number.isFinite(linea.costoUnitario) ? linea.costoUnitario : null,
+          margenPorcentaje: typeof linea.margenPorcentaje === 'number' && Number.isFinite(linea.margenPorcentaje) ? linea.margenPorcentaje : null,
+        }
+        if (modo === 'editar') return base
+        return {
+          ...base,
+          origen: linea.origen ?? null,
+          idSourcing: linea.idSourcing ?? null,
+        }
+      }),
     }
     delete cuerpo.tipoCambio
     delete cuerpo.fechaTipoCambio
@@ -102,11 +114,6 @@ export function FormularioCotizacion({ modo, valoresIniciales, monedaBloqueada =
         avisar('Cotización registrada correctamente como borrador')
         const idNueva = (guardada.idCotizacion ?? guardada.id) as number
         setCreada({ id: idNueva, codigo: guardada.codigoCotizacion ?? `#${idNueva}` })
-        if (idSolicitud != null) {
-          solicitudesInternasApi.vincularCotizacion(idSolicitud, idNueva).catch(() => {
-            avisar('La cotización se creó, pero no se pudo ligar a la solicitud. Avisa al Jefe Administrativo.')
-          })
-        }
       },
     })
   }
@@ -121,6 +128,12 @@ export function FormularioCotizacion({ modo, valoresIniciales, monedaBloqueada =
         titulo={modo === 'editar' ? 'Editar cotización' : 'Nueva cotización'}
         descripcion={modo === 'editar' ? 'Corrige el borrador devuelto. Conserva el mismo código.' : 'Completa los datos generales y agrega los ítems; se crea como borrador.'}
       />
+
+      {nombresSinCosto.length > 0 && (
+        <p role="status" className="rounded-md border border-warning/40 bg-warning/10 px-3 py-2 text-sm text-foreground">
+          Sin costo: {nombresSinCosto.join(', ')}. Puedes cotizar igual; el precio queda vacío solo en esos ítems.
+        </p>
+      )}
 
       <FormProvider<CrearCotizacionFormData> {...methods}>
         <form onSubmit={methods.handleSubmit((data) => setPorConfirmar(data))} noValidate className="grid items-start gap-4 lg:grid-cols-[minmax(0,1fr)_320px]">
@@ -211,6 +224,7 @@ export function FormularioCotizacion({ modo, valoresIniciales, monedaBloqueada =
         <CotizacionCreadaModal
           id={creada.id}
           codigo={creada.codigo}
+          desdeSolicitud={idSolicitud != null || valoresIniciales.idSolicitud != null}
           onVer={() => navigate(`/cotizaciones/${creada.id}`)}
           onOtra={() => {
             methods.reset(valoresIniciales)

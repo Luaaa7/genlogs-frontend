@@ -48,6 +48,7 @@ describe('Nueva cotización desde una solicitud', () => {
       if (url === '/productos') return Promise.resolve({ data: { content: [], totalPages: 0 } })
       if (url === '/servicios') return Promise.resolve({ data: [] })
       if (url === '/catalogos/igv') return Promise.resolve({ data: { porcentaje: 18 } })
+      if (url === '/configuracion/margenes') return Promise.resolve({ data: { productos: [], servicios: [] } })
       return Promise.resolve({ data: { content: [] } })
     })
     http.post.mockResolvedValue({ data: { idCotizacion: 60, codigoCotizacion: 'COT-2026-60' } })
@@ -61,22 +62,28 @@ describe('Nueva cotización desde una solicitud', () => {
   it('trae la solicitud: cliente, repuesto del catálogo y aviso de lo que falta elegir', async () => {
     pintar('/cotizaciones/nueva?solicitud=7')
     expect((await screen.findByText(/Cotizando la solicitud/)).textContent).toContain('SOL-2026-7')
-    expect(await screen.findByDisplayValue('Filtro de aire')).toBeTruthy()
-    expect(screen.getByText(/Sello de goma/)).toBeTruthy()
+    expect(await screen.findByDisplayValue(/Filtro de aire/)).toBeTruthy()
+    expect(screen.getAllByText(/Sello de goma/).length).toBeGreaterThan(0)
     expect(screen.getByText(/falta elegirlos del catálogo/i)).toBeTruthy()
   })
 
-  it('al crear la cotización la liga con la solicitud', async () => {
-    const vincular = vi.spyOn(solicitudesInternasApi, 'vincularCotizacion').mockResolvedValue({ ...solicitud, idCotizacion: 60, codigoCotizacion: 'COT-2026-60' })
+  it('al crear la cotización manda idSolicitud y las claves de cada línea', async () => {
     pintar('/cotizaciones/nueva?solicitud=7')
-    await screen.findByDisplayValue('Filtro de aire')
+    await screen.findByDisplayValue(/Filtro de aire/)
     fireEvent.click(screen.getByRole('radio', { name: 'Contado' }))
-    fireEvent.click(screen.getByRole('radio', { name: 'Soles (S/)' }))
     fireEvent.change(screen.getByLabelText('Precio unitario del ítem 1'), { target: { value: '10' } })
+    fireEvent.change(screen.getByLabelText('Precio unitario del ítem 2'), { target: { value: '5' } })
     await waitFor(() => expect((screen.getByRole('button', { name: 'Revisar y crear' }) as HTMLButtonElement).disabled).toBe(false))
     fireEvent.click(screen.getByRole('button', { name: 'Revisar y crear' }))
     fireEvent.click(await screen.findByRole('button', { name: 'Confirmar y crear' }))
-    await waitFor(() => expect(vincular).toHaveBeenCalledWith(7, 60))
+    await waitFor(() => expect(http.post).toHaveBeenCalled())
+    const cuerpo = http.post.mock.calls.find((llamada) => llamada[0] === '/cotizaciones')?.[1] as {
+      idSolicitud?: number
+      detalles: { costoUnitario?: number | null; margenPorcentaje?: number | null; origen?: string | null; idSourcing?: number | null; precioUnitario?: number }[]
+    }
+    expect(cuerpo.idSolicitud).toBe(7)
+    expect(cuerpo.detalles[0]).toMatchObject({ costoUnitario: null, margenPorcentaje: null, origen: null, idSourcing: null, precioUnitario: 10 })
+    expect(await screen.findByText(/La solicitud quedó Cotizada/)).toBeTruthy()
   })
 
   it('sin solicitud en la dirección funciona como siempre y no pide nada de solicitudes', async () => {

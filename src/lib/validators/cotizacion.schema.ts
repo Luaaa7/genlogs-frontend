@@ -24,6 +24,8 @@ export const cotizacionDetalleSchema = z
     margenMinimo: z.number().optional(),
     subtotal: z.number().min(0),
     descripcion: z.string().optional(),
+    origen: z.enum(['NACIONAL', 'IMPORTADO']).optional(),
+    idSourcing: z.number().optional(),
   })
 
 export type CotizacionDetalleFormData = z.infer<typeof cotizacionDetalleSchema>;
@@ -37,6 +39,8 @@ export const crearCotizacionSchema = z.object({
     message: 'Debe seleccionar una moneda válida',
   }),
   observaciones: z.string().max(1000, 'Las observaciones no pueden exceder 1000 caracteres').optional(),
+  /** Si viene de una solicitud interna, el backend pasa esa solicitud a COTIZADA. */
+  idSolicitud: z.number().optional(),
   detalles: z.array(cotizacionDetalleSchema).min(1, 'Debe agregar al menos un detalle'),
 });
 
