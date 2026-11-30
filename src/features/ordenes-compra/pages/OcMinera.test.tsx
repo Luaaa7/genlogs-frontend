@@ -5,7 +5,10 @@ import { MemoryRouter } from 'react-router-dom'
 import { useAuthStore } from '@/features/auth/store/authStore'
 import type { OrdenCompra } from '@/types/ordenCompra.types'
 import { axiosClient } from '@/api/axiosClient'
+import { AxiosError } from 'axios'
+import { waitFor } from '@testing-library/react'
 import { OcMineraForm } from '../components/OcMineraForm'
+import { OcMineraPanel } from '../components/OcMineraPanel'
 import { OrdenesCompraPage } from './OrdenesCompraPage'
 
 function orden(parcial: Partial<OrdenCompra> = {}): OrdenCompra {
@@ -132,5 +135,42 @@ describe('OC de la minera', () => {
     expect(await screen.findByText('MIN-100')).toBeTruthy()
     expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull()
     expect(screen.queryByLabelText(/PDF de la OC/)).toBeNull()
+  })
+
+  describe('al confirmar desde la ventana', () => {
+    function pintarPanel(onCerrar = vi.fn()) {
+      const cliente = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+      render(
+        <QueryClientProvider client={cliente}>
+          <OcMineraPanel orden={orden()} puedeEditar onCerrar={onCerrar} />
+        </QueryClientProvider>,
+      )
+      fireEvent.change(screen.getByLabelText(/N.º de OC de la minera/), { target: { value: 'PRUEBA-001' } })
+      fireEvent.change(screen.getByLabelText(/Fecha de emisión/), { target: { value: '2026-11-01' } })
+      fireEvent.change(screen.getByLabelText(/^Monto/), { target: { value: '1180' } })
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
+      return onCerrar
+    }
+
+    it('cierra la ventana cuando la OC se confirmó', async () => {
+      vi.spyOn(axiosClient, 'patch').mockResolvedValueOnce({ data: orden({ numeroOcCliente: 'PRUEBA-001' }) })
+      const onCerrar = pintarPanel()
+      await waitFor(() => expect(onCerrar).toHaveBeenCalledTimes(1))
+    })
+
+    it('si la fecha de emisión es posterior a la recepción, lo dice en palabras claras', async () => {
+      const error = new AxiosError('Request failed', '400', undefined, undefined, {
+        status: 400,
+        statusText: 'Bad Request',
+        headers: {},
+        config: {} as never,
+        data: { message: 'Uno de los valores no es válido (regla ck_orden_compra_fechas).' },
+      })
+      vi.spyOn(axiosClient, 'patch').mockRejectedValueOnce(error)
+      const onCerrar = pintarPanel()
+      expect(await screen.findByText(/no puede ser posterior a la fecha en que se recibió la orden/)).toBeTruthy()
+      expect(screen.queryByText(/ck_orden_compra_fechas/)).toBeNull()
+      expect(onCerrar).not.toHaveBeenCalled()
+    })
   })
 })
