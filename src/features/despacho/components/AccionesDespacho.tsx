@@ -3,6 +3,7 @@ import { Button } from '@/components/ui/button'
 import { inputFormClass } from '@/components/ui/campoEstilos'
 import { mensajeError } from '@/lib/errores'
 import { usePermisos } from '@/lib/permisos'
+import { textoSst } from '../lib/textoSst'
 import { nombreEtapa, siguienteEtapa, type Despacho, type TipoSst } from '../api/despachoTipos'
 import { useAvanzarDespacho, useConfirmarSst } from '../hooks/useDespachos'
 
@@ -24,7 +25,7 @@ export function AccionesDespacho({ despacho }: { despacho: Despacho }) {
   return (
     <div className="flex flex-col items-start gap-3">
       {despacho.sst?.mensaje && (
-        <p role="alert" className="text-sm text-warning-text">{despacho.sst.mensaje}</p>
+        <p role="alert" className="text-sm text-warning-text">{textoSst(despacho.sst.mensaje)}</p>
       )}
       {logistico && siguiente && (
         <Button type="button" onClick={() => avanzar.mutate(siguiente)} disabled={bloqueado || avanzar.isPending || confirmar.isPending}>
@@ -54,7 +55,7 @@ export function AccionesDespacho({ despacho }: { despacho: Despacho }) {
           <Button type="submit" disabled={confirmar.isPending || vencimiento === ''}>Confirmar</Button>
         </form>
       )}
-      {error && <p role="alert" className="text-sm text-destructive">{mensajeError(error)}</p>}
+      {error && <p role="alert" className="text-sm text-destructive">{textoSst(mensajeError(error))}</p>}
     </div>
   )
 }
