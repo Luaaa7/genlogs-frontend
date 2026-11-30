@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react"
-import { AlertTriangle, Loader2 } from "lucide-react"
+import { AlertTriangle } from "lucide-react"
 import { Button } from "@/components/ui/button"
+import { BotonCargando } from "@/features/portal-cliente/components/BotonCargando"
 
 interface ConfirmDialogProps {
   open: boolean
@@ -11,6 +12,10 @@ interface ConfirmDialogProps {
   /** "destructive" (rojo, para eliminar/desactivar) o "default" (acento). */
   variant?: "destructive" | "default"
   isLoading?: boolean
+  /** Deshabilita Confirmar aunque no esté cargando (formulario incompleto). */
+  confirmDisabled?: boolean
+  /** Panel más ancho para formularios (motivo + mensaje). */
+  wide?: boolean
   /** Etiqueta del botón mientras espera la respuesta (gerundio): «Aprobando...». Por defecto «Procesando…». */
   loadingLabel?: string
   /** Contenido extra bajo la descripción (p. ej. un campo de motivo). */
@@ -32,27 +37,34 @@ export function ConfirmDialog({
   cancelLabel = "Cancelar",
   variant = "destructive",
   isLoading = false,
+  confirmDisabled = false,
+  wide = false,
   loadingLabel = "Procesando…",
   children,
   onConfirm,
   onCancel,
 }: ConfirmDialogProps) {
   const cancelRef = useRef<HTMLButtonElement>(null)
+  const panelRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     if (!open) return
-    cancelRef.current?.focus()
+    const id = window.requestAnimationFrame(() => {
+      const preferido = panelRef.current?.querySelector<HTMLElement>("[data-autofocus]")
+      ;(preferido ?? cancelRef.current)?.focus()
+    })
 
     function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === "Escape") onCancel()
+      if (e.key === "Escape" && !isLoading) onCancel()
     }
     document.addEventListener("keydown", handleKeyDown)
     document.body.style.overflow = "hidden"
     return () => {
+      window.cancelAnimationFrame(id)
       document.removeEventListener("keydown", handleKeyDown)
       document.body.style.overflow = ""
     }
-  }, [open, onCancel])
+  }, [open, onCancel, isLoading])
 
   if (!open) return null
 
@@ -60,18 +72,19 @@ export function ConfirmDialog({
     <div className="fixed inset-0 z-[100] flex items-center justify-center p-4">
       <div
         className="absolute inset-0 bg-black/40 animate-in fade-in-0 duration-200 motion-reduce:animate-none"
-        onClick={onCancel}
+        onClick={() => { if (!isLoading) onCancel() }}
         aria-hidden="true"
       />
 
       {/* Entrada: opacidad + scale(0.95→1) centrada (los modales no salen de
           un disparador), 200ms ease-out; sin movimiento con reduced-motion. */}
       <div
+        ref={panelRef}
         role="alertdialog"
         aria-modal="true"
         aria-labelledby="confirm-dialog-title"
         aria-describedby="confirm-dialog-description"
-        className="relative w-full max-w-sm rounded-xl border border-border bg-card p-6 shadow-xl animate-in fade-in-0 zoom-in-95 duration-200 ease-out motion-reduce:animate-none"
+        className={`relative w-full rounded-xl border border-border bg-card p-6 shadow-xl animate-in fade-in-0 zoom-in-95 duration-200 ease-out motion-reduce:animate-none ${wide ? "max-w-lg" : "max-w-sm"}`}
       >
         <div className="flex items-start gap-3">
           <div
@@ -99,15 +112,16 @@ export function ConfirmDialog({
           <Button ref={cancelRef} type="button" variant="outline" onClick={onCancel} disabled={isLoading}>
             {cancelLabel}
           </Button>
-          <Button
+          <BotonCargando
             type="button"
             variant={variant === "destructive" ? "destructive" : "default"}
+            cargando={isLoading}
+            textoCargando={loadingLabel}
+            disabled={confirmDisabled}
             onClick={onConfirm}
-            disabled={isLoading}
           >
-            {isLoading && <Loader2 className="mr-2 h-4 w-4 shrink-0 animate-spin motion-reduce:animate-none" aria-hidden="true" />}
-            {isLoading ? loadingLabel : confirmLabel}
-          </Button>
+            {confirmLabel}
+          </BotonCargando>
         </div>
       </div>
     </div>
