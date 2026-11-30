@@ -26,7 +26,8 @@ function pintar(c: CotizacionPortal) {
 }
 
 const aceptada: CotizacionPortal = {
-  id: 5, codigo: "20260610-01ADM", fechaCotizacion: "2026-11-10", fechaValidez: "2026-11-17", estado: "Aceptada por el cliente",
+  id: 5, codigo: "20260610-01ADM", fechaCotizacion: "2026-11-10", fechaValidez: "2026-11-17",
+  estado: "Aceptada por el cliente", codigoEstado: "ACEPTADA_CLIENTE",
   subtotal: 1000, igv: 180, total: 1180, moneda: "PEN",
   lineas: [
     { descripcion: "Filtro de aceite", cantidad: 1, unidad: "Unidad", precioUnitario: 100, importe: 100 },
@@ -105,7 +106,7 @@ describe("Detalle de cotización como documento B2B", () => {
     })
 
     it("al imprimir se oculta lo que no es del documento: el botón, el enlace de volver y las acciones", async () => {
-      pintar({ ...aceptada, estado: "Enviada", fechaValidez: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) })
+      pintar({ ...aceptada, estado: "Enviada", codigoEstado: "ENVIADA", fechaValidez: new Date(Date.now() + 5 * 86_400_000).toISOString().slice(0, 10) })
       const boton = await screen.findByRole("button", { name: "Imprimir / PDF" })
       expect(boton.className).toContain("print:hidden")
       expect(screen.getByRole("link", { name: /volver a mis cotizaciones/i }).className).toContain("print:hidden")
@@ -147,17 +148,36 @@ describe("Detalle de cotización como documento B2B", () => {
       expect(nota.textContent).not.toMatch(/válida hasta/i)
     })
 
-    it("si ya está aceptada ofrece ir a Mis pedidos", async () => {
+    it("no enlaza a Mis pedidos: ahí están las solicitudes, no las órdenes", async () => {
       pintar(aceptada)
-      const enlace = await screen.findByRole("link", { name: /ver mis pedidos/i })
-      expect(enlace.getAttribute("href")).toBe("/portal/pedidos")
-      expect(enlace.className).toContain("print:hidden")
+      await screen.findByRole("note")
+      expect(screen.queryByRole("link", { name: /mis pedidos/i })).toBeNull()
+    })
+  })
+
+  describe("aviso de orden de compra", () => {
+    it("aceptada con orden muestra el número y el estado", async () => {
+      pintar({ ...aceptada, ordenCompra: { numero: "0008-10", estado: "Registrada" } })
+      expect(await screen.findByText("Tu cotización fue aceptada y pasó a orden de compra N.º 0008-10 · Estado: Registrada.")).toBeTruthy()
     })
 
-    it("si todavía no está aceptada no ofrece ir a Mis pedidos", async () => {
-      pintar({ ...aceptada, estado: "Enviada" })
-      await screen.findByRole("note")
-      expect(screen.queryByRole("link", { name: /ver mis pedidos/i })).toBeNull()
+    it("aceptada sin orden dice que se está generando, sin afirmar que ya pasó", async () => {
+      pintar({ ...aceptada, ordenCompra: null })
+      expect(await screen.findByText("Tu cotización fue aceptada. Estamos generando tu orden de compra.")).toBeTruthy()
+      expect(screen.queryByText(/pasó a orden de compra/)).toBeNull()
+    })
+
+    it("si el cliente escribió su N.º de OC, confirma que la recibimos", async () => {
+      pintar({ ...aceptada, ordenCompra: null, numeroOcCliente: "OC-4500123" })
+      expect(await screen.findByText(/Recibimos tu orden de compra N\.º OC-4500123/)).toBeTruthy()
+    })
+
+    it("en cotizaciones no aceptadas no hay aviso", async () => {
+      pintar({ ...aceptada, estado: "Enviada", codigoEstado: "ENVIADA", ordenCompra: { numero: "0008-10", estado: "Registrada" } })
+      await screen.findByRole("heading", { level: 1, name: "20260610-01ADM" })
+      expect(screen.queryByRole("status")).toBeNull()
+      expect(screen.queryByText(/Estamos generando tu orden de compra/)).toBeNull()
+      expect(screen.queryByText(/pasó a orden de compra/)).toBeNull()
     })
   })
 })

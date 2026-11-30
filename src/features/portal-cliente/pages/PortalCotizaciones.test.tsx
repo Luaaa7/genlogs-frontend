@@ -81,7 +81,9 @@ describe("Detalle de cotización: revisar y aprobar en 2 clics", () => {
 
   it("muestra las líneas y aprueba con Aprobar → Confirmar", async () => {
     vi.spyOn(portalCotizacionesApi, "detalle").mockResolvedValue(enviada)
-    const aprobar = vi.spyOn(portalCotizacionesApi, "aprobar").mockResolvedValue({ ...enviada, estado: "Aprobada" })
+    const aprobar = vi.spyOn(portalCotizacionesApi, "aprobar").mockResolvedValue({
+      ...enviada, estado: "Aceptada por el cliente", codigoEstado: "ACEPTADA_CLIENTE",
+    })
     renderEn("/portal/cotizaciones/7")
 
     expect(await screen.findByText("Filtro de aceite 1R-0750")).toBeTruthy()
@@ -95,6 +97,24 @@ describe("Detalle de cotización: revisar y aprobar en 2 clics", () => {
     fireEvent.click(await screen.findByRole("button", { name: "Sí, aprobar" }))
 
     await waitFor(() => expect(aprobar).toHaveBeenCalledWith(7, undefined))
+    expect(await screen.findByText("Tu cotización fue aceptada. Estamos generando tu orden de compra.")).toBeTruthy()
+  })
+
+  it("al aceptar, el aviso usa la respuesta del POST sin recargar el detalle", async () => {
+    const detalle = vi.spyOn(portalCotizacionesApi, "detalle").mockResolvedValue(enviada)
+    vi.spyOn(portalCotizacionesApi, "aprobar").mockResolvedValue({
+      ...enviada,
+      estado: "Aceptada por el cliente",
+      codigoEstado: "ACEPTADA_CLIENTE",
+      ordenCompra: { numero: "0008-10", estado: "Registrada" },
+    })
+    renderEn("/portal/cotizaciones/7")
+    await screen.findByText("Filtro de aceite 1R-0750")
+    fireEvent.click(screen.getByRole("button", { name: "Aprobar cotización" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Sí, aprobar" }))
+
+    expect(await screen.findByText("Tu cotización fue aceptada y pasó a orden de compra N.º 0008-10 · Estado: Registrada.")).toBeTruthy()
+    expect(detalle).toHaveBeenCalledTimes(1)
   })
 
     it("si no vienen subtotal ni igv, muestra el total y no inventa cifras", async () => {
