@@ -14,7 +14,7 @@ import { avisar } from "@/lib/avisos"
 import { mensajeError } from "@/lib/errores"
 import { formatCurrency } from "@/lib/formatters/currency"
 import { usePermisos } from "@/lib/permisos"
-import { useAccionVitrina, useAgregarImagen, useProductoVitrina } from "../hooks/useVitrina"
+import { useAccionVitrina, useAgregarImagen, useProductoVitrina, useVerificarImagen } from "../hooks/useVitrina"
 import { ESTADOS_VITRINA, TIPOS_REPUESTO } from "../estados"
 
 const FUENTES: Record<FuenteImagen, string> = {
@@ -35,6 +35,7 @@ export function ProductoVitrinaPage() {
   const esJefe = permisos.rol === "JEFE_ADMINISTRATIVO"
   const { data: p, isPending, isError, error, refetch } = useProductoVitrina(id)
   const agregarImagen = useAgregarImagen(id)
+  const verificarImagen = useVerificarImagen(id)
   const accion = useAccionVitrina(id)
   const [fuente, setFuente] = useState<FuenteImagen | "">("")
   const [confirmarRetiro, setConfirmarRetiro] = useState(false)
@@ -44,7 +45,14 @@ export function ProductoVitrinaPage() {
 
   const estado = ESTADOS_VITRINA[p.estado]
   const puedePublicar = p.estado !== "PUBLICADO" && p.estado !== "RETIRADO" && (p.requiereJefe ? esJefe : esAsistente || esJefe)
-  const motivoNoPublica = !p.tieneImagenVerificada ? "Sube una foto propia para poder publicar." : null
+  const sinVerificar = p.imagenes.filter((img) => !img.verificada).length
+  const motivoNoPublica = p.tieneImagenVerificada
+    ? null
+    : sinVerificar > 0
+      ? "Verifica una de sus fotos o sube una foto propia para poder publicar."
+      : "Sube una foto propia para poder publicar."
+  // Fotos: subir una nueva o verificar una que ya tiene (del catálogo de repuestos), siempre con su fuente.
+  const gestionaFotos = esAsistente && p.estado !== "RETIRADO"
 
   function ejecutar(a: "publicar" | "ocultar" | "retirar" | "verificar", mensaje: string) {
     accion.mutate(a, { onSuccess: () => avisar(mensaje) })
@@ -93,29 +101,58 @@ export function ProductoVitrinaPage() {
             Solo fotos propias: de la recepción, del proveedor con permiso o del cliente. Nunca fotos de la tienda.
           </p>
         </div>
+        {gestionaFotos && (
+          <div className="flex max-w-sm flex-col gap-1.5">
+            <label htmlFor={`${uid}-fuente`} className="text-sm font-medium">¿De dónde es la foto?</label>
+            <select id={`${uid}-fuente`} className={inputFormClass} value={fuente} onChange={(e) => setFuente(e.target.value as FuenteImagen | "")}>
+              <option value="">Elige…</option>
+              {(Object.keys(FUENTES) as FuenteImagen[]).map((f) => <option key={f} value={f}>{FUENTES[f]}</option>)}
+            </select>
+          </div>
+        )}
+        {gestionaFotos && sinVerificar > 0 && (
+          <p className="text-sm text-muted-foreground">
+            Las fotos «Sin verificar» vienen del catálogo de repuestos. Si son propias, verifícalas aquí: no hace falta volver a subirlas.
+          </p>
+        )}
         {p.imagenes.length > 0 && (
           <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {p.imagenes.map((img) => (
-              <li key={img.idImagen} className="overflow-hidden rounded-lg border border-border">
-                <img src={img.url} alt={`Foto de ${p.nombre}`} className="h-28 w-full object-cover" />
+            {p.imagenes.map((img, i) => (
+              <li key={img.idImagen} className="flex flex-col overflow-hidden rounded-lg border border-border">
+                <img src={img.url} alt={`Foto ${i + 1} de ${p.nombre}`} loading="lazy" className="h-28 w-full object-cover" />
                 <p className="flex items-center gap-1 px-2 py-1 text-xs">
                   {img.verificada && <BadgeCheck className="h-3.5 w-3.5 text-success" aria-hidden="true" />}
                   {img.verificada ? "Verificada" : "Sin verificar"}
                   {img.principal && <span className="ml-auto text-muted-foreground">Principal</span>}
                 </p>
+                {gestionaFotos && !img.verificada && (
+                  <div className="mt-auto px-2 pb-2">
+                    <Button
+                      type="button"
+                      size="sm"
+                      variant="outline"
+                      className="w-full"
+                      aria-label={`Verificar foto ${i + 1} de ${p.nombre}`}
+                      title={fuente ? undefined : "Elige primero de dónde es la foto"}
+                      disabled={!fuente || verificarImagen.isPending}
+                      onClick={() => {
+                        if (!fuente) return
+                        verificarImagen.mutate(
+                          { idImagen: img.idImagen, fuente },
+                          { onSuccess: () => avisar("Foto verificada: ya se ve en la vitrina") },
+                        )
+                      }}
+                    >
+                      Verificar foto
+                    </Button>
+                  </div>
+                )}
               </li>
             ))}
           </ul>
         )}
-        {esAsistente && p.estado !== "RETIRADO" && (
+        {gestionaFotos && (
           <div className="flex flex-col gap-3">
-            <div className="flex max-w-sm flex-col gap-1.5">
-              <label htmlFor={`${uid}-fuente`} className="text-sm font-medium">¿De dónde es la foto?</label>
-              <select id={`${uid}-fuente`} className={inputFormClass} value={fuente} onChange={(e) => setFuente(e.target.value as FuenteImagen | "")}>
-                <option value="">Elige…</option>
-                {(Object.keys(FUENTES) as FuenteImagen[]).map((f) => <option key={f} value={f}>{FUENTES[f]}</option>)}
-              </select>
-            </div>
             {fuente ? (
               <FileUploader
                 tipo="imagen"
@@ -132,6 +169,7 @@ export function ProductoVitrinaPage() {
               <p className="text-sm text-muted-foreground">Elige primero de dónde es la foto.</p>
             )}
             {agregarImagen.isError && <ErrorBanner message={mensajeError(agregarImagen.error, "No se pudo guardar la foto.")} />}
+            {verificarImagen.isError && <ErrorBanner message={mensajeError(verificarImagen.error, "No se pudo verificar la foto.")} />}
           </div>
         )}
       </section>

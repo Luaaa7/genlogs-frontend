@@ -4,7 +4,7 @@ import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import type { ProductoVitrina } from "@/api/vitrinaApi"
 
-const api = vi.hoisted(() => ({ convertir: vi.fn(), listar: vi.fn(), detalle: vi.fn(), agregarImagen: vi.fn(), accion: vi.fn() }))
+const api = vi.hoisted(() => ({ convertir: vi.fn(), listar: vi.fn(), detalle: vi.fn(), agregarImagen: vi.fn(), verificarImagen: vi.fn(), accion: vi.fn() }))
 vi.mock("@/api/vitrinaApi", () => ({ vitrinaApi: api }))
 vi.mock("@/components/ui/FileUploader", () => ({
   FileUploader: ({ onUploaded }: { onUploaded: (r: { url: string }) => void }) => (
@@ -88,6 +88,48 @@ describe("ProductoVitrinaPage (RF-79, D-26)", () => {
     expect(await screen.findByText(/revísalo y, si estás de acuerdo, publícalo/i)).toBeTruthy()
     fireEvent.click(screen.getByRole("button", { name: /publicar/i }))
     await waitFor(() => expect(api.accion).toHaveBeenCalledWith(9, "publicar"))
+  })
+
+  describe("fotos que ya vienen del catálogo de repuestos", () => {
+    const delCatalogo: Partial<ProductoVitrina> = {
+      imagenes: [{ idImagen: 5, url: "https://res.cloudinary.com/x/catalogo.jpg", fuente: null, principal: true, verificada: false }],
+    }
+
+    it("la muestra «Sin verificar» y explica por qué no se puede publicar todavía", async () => {
+      pintar("ASISTENTE_LOGISTICO", { ...base, ...delCatalogo })
+      expect(await screen.findByText("Sin verificar")).toBeTruthy()
+      expect(screen.getByText(/verifica una de sus fotos o sube una foto propia/i)).toBeTruthy()
+      expect(screen.getByRole("button", { name: /publicar/i }).hasAttribute("disabled")).toBe(true)
+    })
+
+    it("pide la fuente antes de verificarla", async () => {
+      pintar("ASISTENTE_LOGISTICO", { ...base, ...delCatalogo })
+      const boton = await screen.findByRole("button", { name: /verificar foto 1 de filtro de combustible/i })
+      expect(boton.hasAttribute("disabled")).toBe(true)
+      fireEvent.click(boton)
+      expect(api.verificarImagen).not.toHaveBeenCalled()
+    })
+
+    it("la verifica con su fuente sin volver a subirla", async () => {
+      api.verificarImagen.mockResolvedValue({
+        ...base,
+        tieneImagenVerificada: true,
+        imagenes: [{ idImagen: 5, url: "https://res.cloudinary.com/x/catalogo.jpg", fuente: "PROVEEDOR", principal: true, verificada: true }],
+      })
+      pintar("ASISTENTE_LOGISTICO", { ...base, ...delCatalogo })
+      fireEvent.change(await screen.findByLabelText(/de dónde es la foto/i), { target: { value: "PROVEEDOR" } })
+      fireEvent.click(screen.getByRole("button", { name: /verificar foto 1/i }))
+      await waitFor(() => expect(api.verificarImagen).toHaveBeenCalledWith(9, 5, "PROVEEDOR"))
+      expect(api.agregarImagen).not.toHaveBeenCalled()
+      expect(await screen.findByText("Verificada")).toBeTruthy()
+      expect(screen.queryByRole("button", { name: /verificar foto 1/i })).toBeNull()
+    })
+
+    it("el Gerente no puede verificarla", async () => {
+      pintar("GERENTE_GENERAL", { ...base, ...delCatalogo })
+      expect(await screen.findByText("Sin verificar")).toBeTruthy()
+      expect(screen.queryByRole("button", { name: /verificar foto/i })).toBeNull()
+    })
   })
 
   it("el Gerente solo mira: sin botones ni subida de fotos", async () => {

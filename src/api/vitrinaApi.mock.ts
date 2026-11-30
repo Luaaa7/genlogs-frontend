@@ -1,5 +1,5 @@
 import type { EstadoPublicacion } from "./contratos/enumeraciones"
-import type { ConvertirProductoRequest, ImagenProductoRequest, ProductoVitrina } from "./vitrinaApi"
+import type { ConvertirProductoRequest, FuenteImagen, ImagenProductoRequest, ProductoVitrina } from "./vitrinaApi"
 import { precioDesdeCosto } from "@/lib/margenes"
 
 /** Datos simulados de /api/vitrina/productos (VITE_VITRINA_MOCK=true). En memoria. */
@@ -43,6 +43,14 @@ export const vitrinaMock = {
     const principal = b.principal || p.imagenes.length === 0
     if (principal) p.imagenes.forEach((i) => (i.principal = false))
     p.imagenes.push({ idImagen: Date.now(), url: b.urlImagen, fuente: b.fuente, principal, verificada: true })
+    p.tieneImagenVerificada = true
+    return copia(p)
+  },
+  verificarImagen(id: number, idImagen: number, fuente: FuenteImagen) {
+    const p = buscar(id)
+    const imagen = p.imagenes.find((i) => i.idImagen === idImagen)
+    if (!imagen) return Promise.reject(new Error("No existe la imagen en el producto"))
+    if (!imagen.verificada) Object.assign(imagen, { fuente, verificada: true })
     p.tieneImagenVerificada = true
     return copia(p)
   },
