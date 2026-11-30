@@ -10,6 +10,13 @@ import { SolicitudInternaPage } from './SolicitudInternaPage'
 
 const api = vi.hoisted(() => ({ listarUsuarios: vi.fn() }))
 vi.mock('@/api/usuariosApi', () => api)
+vi.mock('@/features/configuracion/hooks/useMargenes', () => ({
+  useEscalaMargenes: () => ({
+    data: { productos: [{ costoDesde: 0, costoHasta: null, margenSugerido: 25, margenMinimo: 15 }], servicios: [] },
+    isFetched: true,
+    isLoading: false,
+  }),
+}))
 
 const USUARIOS = [
   { idUsuario: 7, nombreUsuario: 'alopez', nombres: 'Ana López', correo: 'ana@genlogs.pe', nombreRol: 'ASISTENTE_LOGISTICO', bloqueado: false },
@@ -132,6 +139,11 @@ describe('SolicitudInternaPage', () => {
   it('sin fila conocida la pide por su número y, si no existe, lo dice', async () => {
     pintar(99, 'JEFE_ADMINISTRATIVO')
     expect(await screen.findByText('No se encontró la solicitud')).toBeTruthy()
+  })
+
+  it('en En búsqueda muestra el panel de costo por ítem', async () => {
+    pintar(2, 'ASISTENTE_LOGISTICO')
+    expect(await screen.findByRole('heading', { name: 'Costo por ítem' })).toBeTruthy()
   })
 
   it('en En búsqueda el botón es «Proveedor contactado» y solo pide la fecha estimada de respuesta', () => {

@@ -6,6 +6,7 @@ import {
   rutaSolicitudDetalle,
   rutaSolicitudHistorial,
   rutaSolicitudIniciar,
+  rutaSolicitudItemCosto,
   rutaSolicitudItems,
   rutaSolicitudPausar,
   rutaSolicitudReanudar,
@@ -13,6 +14,7 @@ import {
   rutaSolicitudReclasificar,
   type EventoSolicitud,
   type ItemIdentificacion,
+  type RegistrarCostoItemRequest,
   type PausarSolicitudRequest,
   type ReasignarSolicitudRequest,
   type ReclasificarSolicitudRequest,
@@ -21,6 +23,7 @@ import {
   type FiltrosSolicitudes,
   type ListaSolicitudesResponse,
 } from '@/api/contratos/solicitudes'
+import { calcularCostoPuestoLima } from '@/lib/costoPuestoLima'
 
 /**
  * Datos reales por defecto. El mock (SOL-001 a SOL-005) solo se enciende en las pruebas
@@ -113,9 +116,24 @@ const HISTORIAL: EventoSolicitud[] = [
 ]
 
 const ITEMS_MOCK: ItemIdentificacion[] = [
-  { idItem: 1, descripcion: 'Filtro de aire 1R-0750', cantidad: 2, unidad: 'UND', idMarca: 1, marca: 'Caterpillar', numeroParte: '1R-0750', gtin: null, urlFoto: null, idProducto: null, equivalentes: [], confirmado: false, confirmadoPor: null, fechaConfirmacion: null },
-  { idItem: 2, descripcion: 'Sello de goma', cantidad: 4, unidad: null, idMarca: null, marca: null, numeroParte: null, gtin: null, urlFoto: null, idProducto: null, equivalentes: [], confirmado: false, confirmadoPor: null, fechaConfirmacion: null },
+  { idItem: 1, descripcion: 'Filtro de aire 1R-0750', cantidad: 2, unidad: 'UND', idMarca: 1, marca: 'Caterpillar', numeroParte: '1R-0750', gtin: null, urlFoto: null, idProducto: null, equivalentes: [], confirmado: false, confirmadoPor: null, fechaConfirmacion: null, tieneCosto: false },
+  { idItem: 2, descripcion: 'Sello de goma', cantidad: 4, unidad: null, idMarca: null, marca: null, numeroParte: null, gtin: null, urlFoto: null, idProducto: null, equivalentes: [], confirmado: false, confirmadoPor: null, fechaConfirmacion: null, tieneCosto: false },
 ]
+
+const itemsCopias = new Map<number, ItemIdentificacion[]>()
+
+function clonarItem(i: ItemIdentificacion): ItemIdentificacion {
+  return { ...i, equivalentes: [...i.equivalentes] }
+}
+
+function leerItems(id: number): ItemIdentificacion[] {
+  return (itemsCopias.get(id) ?? ITEMS_MOCK).map(clonarItem)
+}
+
+function guardarItems(id: number, items: ItemIdentificacion[]): ItemIdentificacion[] {
+  itemsCopias.set(id, items.map(clonarItem))
+  return leerItems(id)
+}
 
 /**
  * Punto de partida del detalle: con fila en la navegación se usa esa (sin esperar red). En mock, si no hay fila,
@@ -239,10 +257,52 @@ export const solicitudesInternasApi = {
   async items(id: number): Promise<ItemIdentificacion[]> {
     if (usarMock) {
       if (!leer(id)) conflicto('No se encontró la solicitud.')
-      return ITEMS_MOCK.map((i) => ({ ...i, equivalentes: [...i.equivalentes] }))
+      return leerItems(id)
     }
     const { data } = await axiosClient.get<ItemIdentificacion[]>(rutaSolicitudItems(id))
     return data
+  },
+  async guardarCosto(id: number, idItem: number, body: RegistrarCostoItemRequest): Promise<ItemIdentificacion> {
+    if (usarMock) {
+      const s = leer(id) ?? conflicto('No se encontró la solicitud.')
+      exigir(s, 'EN_REVISION')
+      const actuales = leerItems(id)
+      const indice = actuales.findIndex((item) => item.idItem === idItem)
+      if (indice < 0) conflicto('Repuesto no encontrado en esta solicitud')
+      const costoPuestoLima = calcularCostoPuestoLima({
+        precio: body.precio,
+        codigoMoneda: body.moneda,
+        tipoCambio: body.tipoCambio ?? undefined,
+        flete: body.flete ?? undefined,
+        seguro: body.seguro ?? undefined,
+        aduana: body.aduana ?? undefined,
+      })
+      const actualizado: ItemIdentificacion = {
+        ...actuales[indice],
+        fuente: body.fuente,
+        fuenteDetalle: body.fuente === 'OTRO' ? (body.fuenteDetalle ?? null) : null,
+        moneda: body.moneda,
+        origen: body.origen,
+        costoPuestoLima,
+        tieneCosto: true,
+        idSourcing: actuales[indice].idSourcing ?? idItem,
+      }
+      actuales[indice] = actualizado
+      guardarItems(id, actuales)
+      if (body.origen === 'IMPORTADO' && s.tipoPlazo === 'COMUN') {
+        guardar({ ...s, tipoPlazo: 'IMPORTADO' })
+      }
+      return clonarItem(actualizado)
+    }
+    const { data } = await axiosClient.put<ItemIdentificacion>(rutaSolicitudItemCosto(id, idItem), body)
+    return data
+  },
+  async guardarCostos(id: number, filas: Array<RegistrarCostoItemRequest & { idItem: number }>): Promise<ItemIdentificacion[]> {
+    for (const fila of filas) {
+      const { idItem, ...body } = fila
+      await this.guardarCosto(id, idItem, body)
+    }
+    return this.items(id)
   },
   async listar(filtros: FiltrosSolicitudes): Promise<ListaSolicitudesResponse> {
     if (usarMock) return listarMock(filtros)
