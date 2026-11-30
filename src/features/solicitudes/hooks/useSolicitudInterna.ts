@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
-import type { PausarSolicitudRequest, RegistrarCostoItemRequest, SolicitudInternaResponse } from '@/api/contratos/solicitudes'
+import type { MarcarNoCotizableRequest, PausarSolicitudRequest, RegistrarCostoItemRequest, SolicitudInternaResponse } from '@/api/contratos/solicitudes'
 import type { TipoPlazo } from '@/api/contratos'
 import { avisar } from '@/lib/avisos'
 import { solicitudesInternasApi } from '../api/solicitudesInternasApi'
@@ -44,6 +44,14 @@ export function useAccionesSolicitud(id: number, alActualizar: (solicitud: Solic
     reanudar: useMutation({ mutationFn: () => solicitudesInternasApi.reanudar(id), onSuccess: listo('Búsqueda reanudada.') }),
     reclasificar: useMutation({ mutationFn: (tipoPlazo: TipoPlazo) => solicitudesInternasApi.reclasificar(id, { tipoPlazo }), onSuccess: listo('Plazo reclasificado.') }),
     reasignar: useMutation({ mutationFn: (idUsuario: number) => solicitudesInternasApi.reasignar(id, { idUsuario }), onSuccess: listo('Solicitud reasignada.') }),
+    marcarNoCotizable: useMutation({
+      mutationFn: (body: MarcarNoCotizableRequest) => solicitudesInternasApi.marcarNoCotizable(id, body),
+      onSuccess: (data) => {
+        listo('Solicitud marcada como no cotizable.')(data)
+        void cliente.invalidateQueries({ queryKey: ['solicitud-detalle', id] })
+        void cliente.invalidateQueries({ queryKey: ['solicitudes-internas'] })
+      },
+    }),
     guardarCostos: useMutation({
       mutationFn: (items: Array<RegistrarCostoItemRequest & { idItem: number }>) => solicitudesInternasApi.guardarCostos(id, items),
       onSuccess: async () => {
