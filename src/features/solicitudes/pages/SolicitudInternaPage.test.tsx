@@ -95,22 +95,29 @@ describe('SolicitudInternaPage', () => {
 
   it('la segunda reclasificación se deshabilita para el asistente y no para el Jefe', () => {
     const primera = pintar(4, 'ASISTENTE_LOGISTICO')
-    expect((boton('Reclasificar') as HTMLButtonElement).disabled).toBe(true)
+    expect((boton('Cambiar') as HTMLButtonElement).disabled).toBe(true)
     expect(screen.getByText('La segunda reclasificación la aprueba el Jefe Administrativo')).toBeTruthy()
     primera.unmount()
     pintar(4, 'JEFE_ADMINISTRATIVO')
+    expect((boton('Cambiar') as HTMLButtonElement).disabled).toBe(false)
+    fireEvent.click(boton('Cambiar')!)
     expect((boton('Reclasificar') as HTMLButtonElement).disabled).toBe(false)
     expect(screen.queryByText('La segunda reclasificación la aprueba el Jefe Administrativo')).toBeNull()
   })
 
-  it('Reasignar solo se renderiza para el Jefe, con el personal real', async () => {
+  it('Reasignar va en Más acciones, solo para el Jefe, sin preselección', async () => {
     const primera = pintar(2, 'ASISTENTE_LOGISTICO')
+    expect(boton('Más acciones')).toBeNull()
     expect(boton('Reasignar')).toBeNull()
     expect(api.listarUsuarios).not.toHaveBeenCalled()
     primera.unmount()
     pintar(2, 'JEFE_ADMINISTRATIVO')
+    fireEvent.click(boton('Más acciones')!)
     expect(boton('Reasignar')).toBeTruthy()
+    expect((boton('Reasignar') as HTMLButtonElement).disabled).toBe(true)
+    expect((screen.getByLabelText('Reasignar a') as HTMLSelectElement).value).toBe('')
     expect(await screen.findByRole('option', { name: 'Ana López' })).toBeTruthy()
+    expect(screen.getByRole('option', { name: 'Elegir persona…' })).toBeTruthy()
     expect(screen.queryByRole('option', { name: 'Carmen Conta' })).toBeNull()
     expect(screen.queryByRole('option', { name: 'Luis Mora' })).toBeNull()
     expect(api.listarUsuarios).toHaveBeenCalledTimes(1)
@@ -185,11 +192,13 @@ describe('SolicitudInternaPage', () => {
     expect(pausar).not.toHaveBeenCalled()
   })
 
-  it('«Proveedor respondió» reanuda la búsqueda con la llamada de siempre', async () => {
+  it('«Proveedor respondió» reanuda la búsqueda y abre el panel de costo', async () => {
     const reanudar = vi.spyOn(solicitudesInternasApi, 'reanudar').mockResolvedValue(respuesta(3, 'EN_REVISION'))
     pintar(3, 'ASISTENTE_LOGISTICO')
+    expect(screen.queryByRole('heading', { name: 'Costo por ítem' })).toBeNull()
     fireEvent.click(boton('Proveedor respondió')!)
     await waitFor(() => expect(reanudar).toHaveBeenCalledWith(3))
+    expect(await screen.findByRole('heading', { name: 'Costo por ítem' })).toBeTruthy()
   })
 
   it('«Empezar a buscar el producto» inicia con la llamada de siempre', async () => {
@@ -200,19 +209,25 @@ describe('SolicitudInternaPage', () => {
   })
 
   describe('clasificación de plazo', () => {
-    it('en Recibida no se ven «Tipo de plazo» ni «Reclasificar»', () => {
+    it('en Recibida no se ven el plazo ni «Reclasificar»', () => {
       pintar(1, 'JEFE_ADMINISTRATIVO')
+      expect(screen.queryByText(/Plazo actual/)).toBeNull()
+      expect(boton('Cambiar')).toBeNull()
       expect(screen.queryByLabelText('Tipo de plazo')).toBeNull()
       expect(boton('Reclasificar')).toBeNull()
     })
 
-    it('desde En búsqueda reaparecen', () => {
+    it('desde En búsqueda muestra el plazo actual y «Cambiar» despliega reclasificar', () => {
       const a = pintar(2, 'ASISTENTE_LOGISTICO')
+      expect(screen.getByText('Plazo actual: Común')).toBeTruthy()
+      expect(screen.getByText('Cámbialo a Importado si el producto debe importarse.')).toBeTruthy()
+      expect(screen.queryByLabelText('Tipo de plazo')).toBeNull()
+      fireEvent.click(boton('Cambiar')!)
       expect(screen.getByLabelText('Tipo de plazo')).toBeTruthy()
       expect(boton('Reclasificar')).toBeTruthy()
       a.unmount()
       pintar(3, 'ASISTENTE_LOGISTICO')
-      expect(screen.getByLabelText('Tipo de plazo')).toBeTruthy()
+      expect(screen.getByText('Plazo actual: Importado')).toBeTruthy()
     })
   })
 
@@ -258,6 +273,7 @@ describe('SolicitudInternaPage', () => {
     error.response = { status: 409, data: { message: 'La segunda reclasificación solo la hace el Jefe' }, statusText: 'Conflict', headers: {}, config: {} as never }
     vi.spyOn(solicitudesInternasApi, 'reclasificar').mockRejectedValueOnce(error)
     pintar(2, 'ASISTENTE_LOGISTICO')
+    fireEvent.click(boton('Cambiar')!)
     fireEvent.click(boton('Reclasificar')!)
     fireEvent.click(screen.getByRole('button', { name: 'Confirmar' }))
     expect(await screen.findByText('La segunda reclasificación solo la hace el Jefe')).toBeTruthy()
