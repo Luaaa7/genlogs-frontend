@@ -36,6 +36,17 @@ export type FuenteTipoCambio = (typeof FUENTES_TIPO_CAMBIO)[number]
 export const CANALES_SOLICITUD = ['PORTAL', 'LANDING', 'VITRINA'] as const
 export type CanalSolicitud = (typeof CANALES_SOLICITUD)[number]
 
+/** Motivo interno al marcar una solicitud como no cotizable. El cliente no lo ve. */
+export const MOTIVOS_NO_COTIZABLE = [
+  'PRODUCTO_NO_ENCONTRADO',
+  'SIN_PROVEEDOR',
+  'NO_IMPORTABLE',
+  'DESCONTINUADO',
+  'CLIENTE_NO_RESPONDE',
+  'OTRO',
+] as const
+export type MotivoNoCotizable = (typeof MOTIVOS_NO_COTIZABLE)[number]
+
 export const TIPOS_AVISO = [
   'ALTO_VALOR',
   'PLAZO_POR_VENCER',
