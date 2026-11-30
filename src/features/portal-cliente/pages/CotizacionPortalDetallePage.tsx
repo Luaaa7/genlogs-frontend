@@ -11,7 +11,7 @@ import { formatCurrency } from "@/lib/formatters/currency"
 import { mensajeError } from "@/lib/errores"
 import { useCotizacionPortal, useDecidirCotizacion } from "../hooks/useCotizacionesPortal"
 import { useCuentaPortal } from "../hooks/useCuentaPortal"
-import { cantidadConUnidad, esCotizacionAnulada, estaAceptada, puedeDecidir, tonoEstadoCotizacion } from "../lib/cotizacionPortal"
+import { avisoOrdenTrasAceptar, cantidadConUnidad, esCotizacionAnulada, puedeDecidir, tonoEstadoCotizacion } from "../lib/cotizacionPortal"
 
 const MAX_COMENTARIO = 300
 const NOMBRE_MONEDA: Record<string, string> = { PEN: "Soles (PEN)", USD: "Dólares (USD)" }
@@ -43,6 +43,7 @@ export function CotizacionPortalDetallePage() {
   const c = query.data
   const moneda = c.moneda ?? "PEN"
   const abierta = puedeDecidir(c)
+  const avisoOrden = avisoOrdenTrasAceptar(c)
 
   function enviar() {
     if (!confirmar) return
@@ -85,6 +86,11 @@ export function CotizacionPortalDetallePage() {
                 </EstadoBadge>
                 {c.numeroOcCliente && <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Tu N.º de OC: {c.numeroOcCliente}</span>}
               </div>
+              {avisoOrden && (
+                <p role="status" className="mt-2 text-sm leading-relaxed text-slate-600 dark:text-slate-300 sm:text-right">
+                  {avisoOrden}
+                </p>
+              )}
             </div>
           </div>
 
@@ -163,11 +169,6 @@ export function CotizacionPortalDetallePage() {
               Los precios se expresan en {NOMBRE_MONEDA[moneda] ?? moneda}. Al aprobar la cotización se genera la orden de compra con las
               condiciones comerciales de este documento.
             </p>
-            {estaAceptada(c) && (
-              <Link to="/portal/pedidos" className="inline-flex items-center rounded-lg border border-slate-200 px-3 py-1.5 text-sm font-semibold text-[#2E6BA8] hover:bg-[#EEF3F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/10 dark:text-[#93C5FD] dark:hover:bg-white/5 print:hidden">
-                Ver mis pedidos
-              </Link>
-            )}
           </div>
         </div>
 

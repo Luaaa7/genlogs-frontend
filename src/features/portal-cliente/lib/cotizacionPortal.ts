@@ -64,9 +64,24 @@ export function tonoEstadoCotizacion(estado: string): EstadoBadgeTono {
 /** La cotización ya fue aprobada o aceptada (por código o por el nombre del estado). */
 export function estaAceptada(cotizacion: Pick<CotizacionPortal, "estado" | "codigoEstado">): boolean {
   const codigo = (cotizacion.codigoEstado ?? "").toUpperCase()
-  if (codigo === "APROBADA" || codigo === "ACEPTADA") return true
+  if (codigo === "APROBADA" || codigo === "ACEPTADA" || codigo === "ACEPTADA_CLIENTE") return true
   const e = normalizar(cotizacion.estado ?? "")
   return e.startsWith("APROBADA") || e.startsWith("ACEPTADA")
+}
+
+/** Aviso bajo el estado: solo en ACEPTADA_CLIENTE. No dice que hay orden si `ordenCompra` viene vacío. */
+export function avisoOrdenTrasAceptar(
+  cotizacion: Pick<CotizacionPortal, "codigoEstado" | "ordenCompra" | "numeroOcCliente">,
+): string | null {
+  if ((cotizacion.codigoEstado ?? "").toUpperCase() !== "ACEPTADA_CLIENTE") return null
+  const numero = cotizacion.ordenCompra?.numero?.trim()
+  const estado = cotizacion.ordenCompra?.estado?.trim()
+  const base = numero
+    ? `Tu cotización fue aceptada y pasó a orden de compra N.º ${numero}${estado ? ` · Estado: ${estado}.` : "."}`
+    : "Tu cotización fue aceptada. Estamos generando tu orden de compra."
+  const ocCliente = cotizacion.numeroOcCliente?.trim()
+  if (!ocCliente) return base
+  return `${base} Recibimos tu orden de compra N.º ${ocCliente}.`
 }
 
 const ABREVIATURAS = new Set(["und", "pza", "pzs", "mts", "lts", "gln", "jgo", "kgs", "glb", "cja", "rll"])

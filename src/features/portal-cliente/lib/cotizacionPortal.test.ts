@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { cantidadConUnidad, diasParaVencer, estaAceptada, puedeDecidir, tonoEstadoCotizacion } from "./cotizacionPortal"
+import { avisoOrdenTrasAceptar, cantidadConUnidad, diasParaVencer, estaAceptada, puedeDecidir, tonoEstadoCotizacion } from "./cotizacionPortal"
 
 const hoy = new Date("2026-11-12T10:00:00")
 
@@ -77,9 +77,48 @@ describe("estaAceptada", () => {
   })
   it("por código del estado", () => {
     expect(estaAceptada({ estado: "x", codigoEstado: "ACEPTADA" })).toBe(true)
+    expect(estaAceptada({ estado: "x", codigoEstado: "ACEPTADA_CLIENTE" })).toBe(true)
   })
   it.each(["Enviada", "Rechazada", "Anulada", "Vencida"])("«%s» no", (estado) => {
     expect(estaAceptada({ estado })).toBe(false)
+  })
+})
+
+describe("avisoOrdenTrasAceptar", () => {
+  it("con orden de compra muestra número y estado", () => {
+    expect(avisoOrdenTrasAceptar({
+      codigoEstado: "ACEPTADA_CLIENTE",
+      ordenCompra: { numero: "0008-10", estado: "Registrada" },
+    })).toBe("Tu cotización fue aceptada y pasó a orden de compra N.º 0008-10 · Estado: Registrada.")
+  })
+
+  it("sin orden no afirma que ya pasó a orden de compra", () => {
+    expect(avisoOrdenTrasAceptar({ codigoEstado: "ACEPTADA_CLIENTE", ordenCompra: null })).toBe(
+      "Tu cotización fue aceptada. Estamos generando tu orden de compra.",
+    )
+    expect(avisoOrdenTrasAceptar({ codigoEstado: "ACEPTADA_CLIENTE" })).toBe(
+      "Tu cotización fue aceptada. Estamos generando tu orden de compra.",
+    )
+    expect(avisoOrdenTrasAceptar({
+      codigoEstado: "ACEPTADA_CLIENTE",
+      ordenCompra: { numero: "  ", estado: "Registrada" },
+    })).toBe("Tu cotización fue aceptada. Estamos generando tu orden de compra.")
+  })
+
+  it("si el cliente escribió su N.º de OC, lo confirma", () => {
+    expect(avisoOrdenTrasAceptar({
+      codigoEstado: "ACEPTADA_CLIENTE",
+      ordenCompra: null,
+      numeroOcCliente: "OC-4500123",
+    })).toBe("Tu cotización fue aceptada. Estamos generando tu orden de compra. Recibimos tu orden de compra N.º OC-4500123.")
+  })
+
+  it("en cotizaciones no aceptadas no hay aviso", () => {
+    expect(avisoOrdenTrasAceptar({
+      codigoEstado: "ENVIADA",
+      ordenCompra: { numero: "0008-10", estado: "Registrada" },
+    })).toBeNull()
+    expect(avisoOrdenTrasAceptar({ codigoEstado: "APROBADA", ordenCompra: null })).toBeNull()
   })
 })
 
