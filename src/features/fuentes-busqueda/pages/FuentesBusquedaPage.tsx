@@ -9,7 +9,6 @@ import { avisar } from '@/lib/avisos'
 import { usePermisos } from '@/lib/permisos'
 import { cn } from '@/lib/utils/utils'
 import type { FuenteConfig } from '@/api/fuentesApi'
-import { esFuenteVisible } from '@/lib/fuentesVisibles'
 import {
   useActivarFuente,
   useCambiarLimites,
@@ -110,7 +109,7 @@ export function FuentesBusquedaPage() {
         <ErrorBanner message="No se pudieron cargar las fuentes de búsqueda. Revisa tu conexión e inténtalo de nuevo." />
       ) : (
         <div className="grid gap-4 lg:grid-cols-2">
-          {fuentes.data.filter((f) => esFuenteVisible(f.codigo)).map((f) => (
+          {fuentes.data.map((f) => (
             <TarjetaFuente
               key={`${f.codigo}:${f.pausaSegundos}:${f.limiteDiario}`}
               fuente={f}

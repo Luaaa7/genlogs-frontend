@@ -17,7 +17,8 @@ const FUENTE_LABEL: Record<FuenteCostoItem, string> = {
   PROVEEDOR: 'Proveedor local',
   EBAY: 'eBay',
   AMAZON: 'Amazon',
-  MERCADO_LIBRE: 'Mercado Libre',
+  ALIEXPRESS: 'AliExpress',
+  ALIBABA: 'Alibaba',
   OTRO: 'Otro',
 }
 

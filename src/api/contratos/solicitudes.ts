@@ -83,7 +83,7 @@ export const rutaSolicitudItemCosto = (id: number, idItem: number) => `${RUTA_SO
  * "Proveedor local" / PROVEEDORLOCAL a PROVEEDOR). GET devuelve el código.
  * Si es OTRO, el nombre libre va en fuenteDetalle (máx. 80).
  */
-export const FUENTES_COSTO_ITEM = ['PROVEEDOR', 'EBAY', 'AMAZON', 'MERCADO_LIBRE', 'OTRO'] as const
+export const FUENTES_COSTO_ITEM = ['PROVEEDOR', 'EBAY', 'AMAZON', 'ALIEXPRESS', 'ALIBABA', 'OTRO'] as const
 export type FuenteCostoItem = (typeof FUENTES_COSTO_ITEM)[number]
 
 /** Espejo de RegistrarCostoItemRequest. Flete, seguro y aduana van en soles. */
