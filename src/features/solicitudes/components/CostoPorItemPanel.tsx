@@ -294,12 +294,12 @@ function FilaCosto({
       {faltaTc && <p role="alert" className="text-sm text-destructive">El tipo de cambio es obligatorio si la moneda no es PEN.</p>}
       {faltaOrigen && <p role="alert" className="text-sm text-destructive">Elige el origen.</p>}
       <dl className="grid grid-cols-[1fr_auto] gap-y-1 border-t border-border pt-3 text-sm">
-        <FilaMonto etiqueta="Costo puesto en Lima" soles={puesto != null && puesto > 0 ? puesto : null} moneda={form.moneda} tipoCambio={tipoCambio} />
+        <FilaMonto etiqueta="Costo puesto en Lima" soles={puesto != null && puesto > 0 ? puesto : null} moneda={form.moneda} tipoCambio={tipoCambio ?? null} />
         <dt className="text-muted-foreground">Margen sugerido</dt>
         <dd className="text-right tabular-nums">{regla ? textoPorcentaje(regla.sugerido) : '—'}</dd>
         <dt className="text-muted-foreground">Mínimo del rango</dt>
         <dd className="text-right tabular-nums">{regla ? textoPorcentaje(regla.minimo) : '—'}</dd>
-        <FilaMonto etiqueta="Precio de venta sugerido" soles={precioSugerido} moneda={form.moneda} tipoCambio={tipoCambio} destacado />
+        <FilaMonto etiqueta="Precio de venta sugerido" soles={precioSugerido ?? null} moneda={form.moneda} tipoCambio={tipoCambio ?? null} destacado />
       </dl>
       {faltaEscala && (
         <p role="status" className="text-sm text-muted-foreground">
