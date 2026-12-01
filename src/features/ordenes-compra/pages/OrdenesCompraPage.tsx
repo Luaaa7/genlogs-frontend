@@ -94,6 +94,7 @@ export function OrdenesCompraPage() {
                       <Td className="whitespace-nowrap font-medium tabular-nums">
                         <p>{o.numeroOrdenCompra ?? o.numero}</p>
                         {o.numeroOcCliente ? <p className="text-xs font-normal text-muted-foreground">OC minera {o.numeroOcCliente}</p> : null}
+                        {!o.numeroOcCliente && o.sinOcCliente ? <p className="text-xs font-normal text-muted-foreground">Sin OC del cliente</p> : null}
                       </Td>
                       <Td>{o.clienteNombre ?? o.cliente ?? '—'}</Td>
                       <Td className="whitespace-nowrap">

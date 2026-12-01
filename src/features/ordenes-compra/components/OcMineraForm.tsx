@@ -23,10 +23,13 @@ interface Props {
   confirmando?: boolean
   error?: string | null
   onConfirmar: (body: ConfirmarOcCliente) => void
+  /** v3.4: el cliente no emite OC. Se confirma con la aceptación de la cotización, sin número ni monto. */
+  sinOcCliente?: boolean
 }
 
-export function OcMineraForm({ orden, puedeEditar, confirmando = false, error, onConfirmar }: Props) {
+export function OcMineraForm({ orden, puedeEditar, confirmando = false, error, onConfirmar, sinOcCliente = false }: Props) {
   const moneda = orden.moneda ?? 'PEN'
+  const respaldo = orden.codigoCotizacion ? `la cotización ${orden.codigoCotizacion}` : 'la cotización'
   const distinto = montosDistintos(orden.montoOcCliente, orden.total)
   const { register, handleSubmit, formState: { errors } } = useForm<Campos>({
     resolver: zodResolver(schema),
@@ -36,6 +39,38 @@ export function OcMineraForm({ orden, puedeEditar, confirmando = false, error, o
       montoOcCliente: orden.montoOcCliente == null ? '' : String(orden.montoOcCliente),
     },
   })
+
+  // v3.4: ya confirmada sin OC del cliente (y nadie la está cambiando a «sí emite OC»).
+  if (orden.sinOcCliente && (!puedeEditar || sinOcCliente)) {
+    return (
+      <dl className="grid gap-3 text-sm">
+        <div><dt className="text-muted-foreground">OC del cliente</dt><dd className="mt-0.5 font-medium">El cliente no emite OC</dd></div>
+        <div><dt className="text-muted-foreground">Respaldo</dt><dd className="mt-0.5">Aceptación de {respaldo}</dd></div>
+        <div><dt className="text-muted-foreground">Monto según la cotización</dt><dd className="mt-0.5 tabular-nums">{formatearMoneda(orden.montoOcCliente ?? orden.total, moneda)}</dd></div>
+      </dl>
+    )
+  }
+
+  // v3.4: confirmar sin OC del cliente: sin número, fecha ni monto que escribir.
+  if (sinOcCliente && puedeEditar) {
+    return (
+      <div className="flex flex-col gap-4">
+        <div role="status" className="rounded-lg bg-info/10 px-4 py-3 text-sm text-info">
+          <p className="font-medium">Se confirma sin OC del cliente</p>
+          <p className="mt-1">
+            El respaldo es la aceptación de {respaldo}. Monto según la cotización:{' '}
+            <span className="font-semibold tabular-nums">{formatearMoneda(orden.total, moneda)}</span>.
+          </p>
+        </div>
+        {error && <p role="alert" className="text-sm text-destructive">{error}</p>}
+        <div className="flex justify-end">
+          <Button type="button" disabled={confirmando} onClick={() => onConfirmar({ sinOcCliente: true })}>
+            Confirmar sin OC
+          </Button>
+        </div>
+      </div>
+    )
+  }
 
   return (
     <form className="flex flex-col gap-4" onSubmit={handleSubmit((valores) => onConfirmar({

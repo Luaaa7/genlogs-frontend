@@ -136,6 +136,10 @@ export const ordenesCompraApi = {
     }).then((r) => r.data)
   },
   confirmarOc: (id: number, body: ConfirmarOcCliente) => {
+    if (body.sinOcCliente) {
+      if (usarMock) return Promise.resolve(reemplazar(id, { numeroOcCliente: null, ocConfirmadaPor: 1, ocConfirmada: true, sinOcCliente: true }))
+      return axiosClient.patch<OrdenCompra>(`/ordenes-compra/${id}/confirmar-oc`, { sinOcCliente: true }).then((r) => r.data)
+    }
     if (usarMock) return Promise.resolve(reemplazar(id, { ...body, ocConfirmadaPor: 1 }))
     return axiosClient.patch<OrdenCompra>(`/ordenes-compra/${id}/confirmar-oc`, {
       numeroOc: body.numeroOcCliente,

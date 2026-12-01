@@ -18,6 +18,10 @@ export interface OrdenCompra {
   ocLeidaAuto?: boolean | null
   /** Id de quien confirmó la OC, o null si todavía no. */
   ocConfirmadaPor?: number | null
+  /** True si la OC del cliente ya está confirmada. */
+  ocConfirmada?: boolean | null
+  /** v3.4: confirmada sin OC del cliente (respaldo: la aceptación de la cotización). */
+  sinOcCliente?: boolean | null
   fechaRecepcion: string
   fechaEmision?: string
   urlArchivo?: string | null
@@ -37,12 +41,13 @@ export interface OrdenCompra {
 }
 export interface OrdenCompraInput { idCotizacion: number; idEstadoOrdenCompra?: number; idCondicionPago: number; numeroOrdenCompra: string; fechaEmisionCliente?: string; fechaRecepcion?: string; urlArchivo?: string; observaciones?: string }
 export interface OrdenCompraFiltros { estadoCodigo?: EstadoOrdenCompra; idCotizacion?: number; page?: number; size?: number }
-/** Cuerpo de PATCH /ordenes-compra/{id}/confirmar-oc. */
-export interface ConfirmarOcCliente {
-  numeroOcCliente: string
-  fechaEmisionCliente: string
-  montoOcCliente: number
-}
+/**
+ * Cuerpo de PATCH /ordenes-compra/{id}/confirmar-oc. v3.4: con sinOcCliente el cliente no emite OC
+ * (con DNI viene marcado) y no se mandan número, fecha ni monto: el respaldo es la aceptación de la cotización.
+ */
+export type ConfirmarOcCliente =
+  | { sinOcCliente?: false; numeroOcCliente: string; fechaEmisionCliente: string; montoOcCliente: number }
+  | { sinOcCliente: true }
 export interface SeguimientoOrdenCompra {
   idSeguimiento: number
   /** ORDEN_CREADA, CAMBIO_ESTADO, ARCHIVO_OC u OC_CLIENTE. */

@@ -22,8 +22,16 @@ function mensajeConfirmar(error: unknown): string {
     : texto
 }
 
+interface PanelProps {
+  orden: OrdenCompra
+  onCerrar: () => void
+  puedeEditar?: boolean
+  /** v3.4 (opción A del grupo): con DNI «El cliente no emite OC» viene marcado; con RUC es opcional. */
+  clientePersonaNatural?: boolean
+}
+
 /** Subida del PDF y datos leídos. Se abre desde la lista o desde el detalle de la cotización. */
-export function OcMineraPanel({ orden, onCerrar, puedeEditar: puedeEditarForzado }: { orden: OrdenCompra; onCerrar: () => void; puedeEditar?: boolean }) {
+export function OcMineraPanel({ orden, onCerrar, puedeEditar: puedeEditarForzado, clientePersonaNatural = false }: PanelProps) {
   const puedeCrearOc = usePermisos().puedeCrear('pedidosOc')
   const puedeEditar = puedeEditarForzado ?? puedeCrearOc
   const numero = orden.numeroOrdenCompra ?? orden.numero ?? ''
@@ -31,6 +39,7 @@ export function OcMineraPanel({ orden, onCerrar, puedeEditar: puedeEditarForzado
   const confirmar = useConfirmarOcMinera(orden.idOrdenCompra ?? orden.id ?? 0)
   const [progreso, setProgreso] = useState<number | null>(null)
   const [errorArchivo, setErrorArchivo] = useState<string | null>(null)
+  const [sinOc, setSinOc] = useState<boolean>(() => !!orden.sinOcCliente || (clientePersonaNatural && !orden.numeroOcCliente))
 
   const alElegir = (archivo?: File) => {
     if (!archivo) return
@@ -56,13 +65,32 @@ export function OcMineraPanel({ orden, onCerrar, puedeEditar: puedeEditarForzado
 
   return (
     <Ventana
-      titulo="OC de la minera"
+      titulo="OC del cliente"
       descripcion={`Orden interna ${numero}`}
       onCerrar={onCerrar}
       cerrable={!subir.isPending && !confirmar.isPending}
     >
       <div className="flex flex-col gap-5">
-        {puedeEditar && (
+        {puedeEditar && !orden.sinOcCliente && (
+          <label className="flex items-start gap-2 rounded-lg border border-border px-3 py-2.5 text-sm text-foreground">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 accent-primary"
+              checked={sinOc}
+              onChange={(e) => setSinOc(e.target.checked)}
+              disabled={confirmar.isPending}
+            />
+            <span>
+              <span className="font-medium">El cliente no emite OC</span>
+              <span className="block text-xs text-muted-foreground">
+                {clientePersonaNatural
+                  ? 'Cliente con DNI: una persona no emite orden de compra.'
+                  : 'Para la empresa que solo aceptó la cotización y no manda su OC.'}
+              </span>
+            </span>
+          </label>
+        )}
+        {puedeEditar && !sinOc && (
           <div className="flex flex-col gap-2">
             <label className="text-sm text-foreground" htmlFor="oc-pdf">
               PDF de la OC
@@ -96,6 +124,7 @@ export function OcMineraPanel({ orden, onCerrar, puedeEditar: puedeEditarForzado
           key={`${orden.idOrdenCompra}-${orden.numeroOcCliente ?? ''}-${orden.montoOcCliente ?? ''}-${orden.fechaEmisionCliente ?? ''}`}
           orden={orden}
           puedeEditar={puedeEditar}
+          sinOcCliente={sinOc}
           confirmando={confirmar.isPending}
           error={confirmar.error ? mensajeConfirmar(confirmar.error) : null}
           onConfirmar={(body) => confirmar.mutate(body, { onSuccess: onCerrar })}
