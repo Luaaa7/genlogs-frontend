@@ -3,6 +3,7 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { MemoryRouter, Route, Routes } from "react-router-dom"
 import { beforeEach, describe, expect, it, vi } from "vitest"
 import { portalCotizacionesApi, type CotizacionPortal } from "@/api/portalCotizacionesApi"
+import { RECOMENDACION_CAMBIOS } from "../lib/decisionPortal"
 import { MisCotizacionesPage } from "./MisCotizacionesPage"
 import { CotizacionPortalDetallePage } from "./CotizacionPortalDetallePage"
 
@@ -66,15 +67,15 @@ describe("Detalle de cotización: revisar y aprobar en 2 clics", () => {
     expect(boton.firstElementChild?.getAttribute("class")).toContain("animate-spin")
   })
 
-  it("mientras se registra el rechazo, el botón dice «Rechazando...» con spinner y queda deshabilitado", async () => {
+  it("mientras se registra el rechazo, el botón dice «Enviando...» con spinner y queda deshabilitado", async () => {
     vi.spyOn(portalCotizacionesApi, "detalle").mockResolvedValue(enviada)
     vi.spyOn(portalCotizacionesApi, "rechazar").mockReturnValue(new Promise(() => {}))
     renderEn("/portal/cotizaciones/7")
     await screen.findByText("Filtro de aceite 1R-0750")
-    fireEvent.click(screen.getByRole("button", { name: "Rechazar" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Sí, rechazar" }))
+    fireEvent.click(screen.getByRole("button", { name: "No acepto la cotización" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Sí, no acepto" }))
 
-    const boton = await screen.findByRole("button", { name: "Rechazando..." })
+    const boton = await screen.findByRole("button", { name: "Enviando..." })
     expect(boton.hasAttribute("disabled")).toBe(true)
     expect(boton.firstElementChild?.getAttribute("class")).toContain("animate-spin")
   })
@@ -144,17 +145,36 @@ describe("Detalle de cotización: revisar y aprobar en 2 clics", () => {
     expect(screen.queryByText("IGV")).toBeNull()
   })
 
-  it("rechaza enviando el motivo que escribió el cliente", async () => {
+  it("no acepta enviando el motivo que escribió el cliente", async () => {
     vi.spyOn(portalCotizacionesApi, "detalle").mockResolvedValue(enviada)
-    const rechazar = vi.spyOn(portalCotizacionesApi, "rechazar").mockResolvedValue({ ...enviada, estado: "Rechazada" })
+    const rechazar = vi.spyOn(portalCotizacionesApi, "rechazar").mockResolvedValue({
+      ...enviada, estado: "Rechazada", codigoEstado: "RECHAZADA",
+    })
     renderEn("/portal/cotizaciones/7")
     await screen.findByText("Filtro de aceite 1R-0750")
 
-    fireEvent.change(screen.getByLabelText(/comentario/i), { target: { value: "  Precio alto  " } })
-    fireEvent.click(screen.getByRole("button", { name: "Rechazar" }))
-    fireEvent.click(await screen.findByRole("button", { name: "Sí, rechazar" }))
+    fireEvent.click(screen.getByRole("button", { name: "No acepto la cotización" }))
+    fireEvent.change(screen.getByLabelText("Motivo"), { target: { value: "  Precio alto para este pedido  " } })
+    fireEvent.click(await screen.findByRole("button", { name: "Sí, no acepto" }))
 
-    await waitFor(() => expect(rechazar).toHaveBeenCalledWith(7, "Precio alto"))
+    await waitFor(() => expect(rechazar).toHaveBeenCalledWith(7, "Precio alto para este pedido"))
+    expect(await screen.findByText("No aceptaste esta cotización.")).toBeTruthy()
+  })
+
+  it("pide cambios con la recomendación sugerida", async () => {
+    vi.spyOn(portalCotizacionesApi, "detalle").mockResolvedValue(enviada)
+    const pedirCambios = vi.spyOn(portalCotizacionesApi, "pedirCambios").mockResolvedValue({
+      ...enviada, estado: "En negociación", codigoEstado: "EN_NEGOCIACION",
+    })
+    renderEn("/portal/cotizaciones/7")
+    await screen.findByText("Filtro de aceite 1R-0750")
+
+    fireEvent.click(screen.getByRole("button", { name: "Quiero cambios" }))
+    expect((screen.getByLabelText("Recomendación") as HTMLTextAreaElement).value).toBe(RECOMENDACION_CAMBIOS.PRECIO)
+    fireEvent.click(await screen.findByRole("button", { name: "Enviar recomendación" }))
+
+    await waitFor(() => expect(pedirCambios).toHaveBeenCalledWith(7, RECOMENDACION_CAMBIOS.PRECIO))
+    expect(await screen.findByText("Recibimos tu pedido de cambios. Te enviaremos una nueva propuesta.")).toBeTruthy()
   })
 
   it("si ya está aprobada no muestra los botones y sí el N.º de OC", async () => {
@@ -163,7 +183,8 @@ describe("Detalle de cotización: revisar y aprobar en 2 clics", () => {
 
     expect(await screen.findByText(/OC-4500123/)).toBeTruthy()
     expect(screen.queryByRole("button", { name: "Sí, acepto la cotización" })).toBeNull()
-    expect(screen.queryByRole("button", { name: "Rechazar" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "No acepto la cotización" })).toBeNull()
+    expect(screen.queryByRole("button", { name: "Quiero cambios" })).toBeNull()
   })
 
   it("en Anulada se lee Anulada y el motivo; en otro estado el motivo no se muestra", async () => {

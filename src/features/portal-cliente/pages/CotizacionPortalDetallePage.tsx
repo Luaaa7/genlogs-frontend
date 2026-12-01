@@ -1,6 +1,6 @@
 import { useState } from "react"
 import { Link, useParams } from "react-router-dom"
-import { ArrowLeft, Building2, CalendarClock, CalendarDays, CheckCircle2, Coins, MessageSquareText, Printer, XCircle } from "lucide-react"
+import { ArrowLeft, Building2, CalendarClock, CalendarDays, CheckCircle2, Coins, MessageSquareText, PencilLine, Printer, XCircle } from "lucide-react"
 import type { ReactNode } from "react"
 import logoGenlogs from "@/assets/GENLOGS.webp"
 import CargandoSpinner from "@/components/ui/CargandoSpinner"
@@ -8,15 +8,15 @@ import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import { ErrorBanner } from "@/components/ui/ErrorBanner"
 import { EstadoBadge } from "@/components/ui/EstadoBadge"
 import { BotonCargando } from "../components/BotonCargando"
+import { DialogDecisionPortal, type TipoDecisionPortal } from "../components/DialogDecisionPortal"
 import { OcClientePortalCampos } from "../components/OcClientePortalCampos"
 import { formatCurrency } from "@/lib/formatters/currency"
 import { mensajeError } from "@/lib/errores"
 import { useCotizacionPortal, useDecidirCotizacion, useRegistrarOcCliente } from "../hooks/useCotizacionesPortal"
 import { useCuentaPortal } from "../hooks/useCuentaPortal"
-import { avisoOrdenTrasAceptar, cantidadConUnidad, esCotizacionAnulada, puedeDecidir, tonoEstadoCotizacion } from "../lib/cotizacionPortal"
+import { avisoOrdenTrasAceptar, avisoTrasPedirCambios, avisoTrasRechazar, cantidadConUnidad, esCotizacionAnulada, puedeDecidir, tonoEstadoCotizacion } from "../lib/cotizacionPortal"
 import { puedeAdjuntarOcTrasAceptar, puedeSubirOcEnPortal } from "../lib/ocClientePortal"
 
-const MAX_COMENTARIO = 300
 const NOMBRE_MONEDA: Record<string, string> = { PEN: "Soles (PEN)", USD: "Dólares (USD)" }
 const fechaLegible = (fecha: string) => new Date(`${fecha}T00:00:00`).toLocaleDateString("es-PE")
 
@@ -41,8 +41,7 @@ export function CotizacionPortalDetallePage() {
   const cuenta = useCuentaPortal().data
   const razonSocial = cuenta?.empresa ?? ""
   const conRuc = puedeSubirOcEnPortal(cuenta)
-  const [comentario, setComentario] = useState("")
-  const [confirmar, setConfirmar] = useState<"aprobar" | "rechazar" | null>(null)
+  const [confirmar, setConfirmar] = useState<"aprobar" | TipoDecisionPortal | null>(null)
   const [numeroOc, setNumeroOc] = useState("")
   const [archivoOc, setArchivoOc] = useState<File | null>(null)
   const [errorArchivoOc, setErrorArchivoOc] = useState<string | null>(null)
@@ -52,17 +51,24 @@ export function CotizacionPortalDetallePage() {
   const c = query.data
   const moneda = c.moneda ?? "PEN"
   const abierta = puedeDecidir(c)
-  const avisoOrden = avisoOrdenTrasAceptar(c)
+  const avisoOrden = avisoOrdenTrasAceptar(c) ?? avisoTrasPedirCambios(c) ?? avisoTrasRechazar(c)
   const adjuntarOc = puedeAdjuntarOcTrasAceptar(c, cuenta)
   const ocParaEnviar = conRuc
     ? { numeroOcCliente: numeroOc.trim() || undefined, archivo: archivoOc ?? undefined }
     : {}
 
   function enviar() {
-    if (!confirmar) return
-    const motivo = comentario.trim() || undefined
+    if (confirmar !== "aprobar") return
     decidir.mutate(
-      confirmar === "aprobar" ? { decision: "aprobar", motivo, ...ocParaEnviar } : { decision: "rechazar", motivo },
+      { decision: "aprobar", ...ocParaEnviar },
+      { onSettled: () => setConfirmar(null) },
+    )
+  }
+
+  function enviarDecision(mensaje: string) {
+    if (confirmar !== "cambios" && confirmar !== "rechazar") return
+    decidir.mutate(
+      { decision: confirmar, motivo: mensaje },
       { onSettled: () => setConfirmar(null) },
     )
   }
@@ -218,20 +224,13 @@ export function CotizacionPortalDetallePage() {
                 }}
               />
             )}
-            <label htmlFor="comentario-cotizacion" className="mt-3 block text-sm font-medium">Comentario (opcional)</label>
-            <textarea
-              id="comentario-cotizacion"
-              value={comentario}
-              maxLength={MAX_COMENTARIO}
-              onChange={(e) => setComentario(e.target.value)}
-              rows={3}
-              placeholder="Por ejemplo, el motivo si la rechazas"
-              className="mt-2 w-full rounded-lg border border-slate-200 bg-white px-3 py-2 text-sm focus-visible:border-[#2E6BA8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/10 dark:bg-[#0F213D]"
-            />
             {decidir.isError && <p role="alert" className="mt-2 text-sm text-destructive">{mensajeError(decidir.error, "No se pudo registrar tu decisión.")}</p>}
-            <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:justify-end">
+            <div className="mt-4 flex flex-col-reverse gap-3 sm:flex-row sm:flex-wrap sm:justify-end">
               <button type="button" onClick={() => setConfirmar("rechazar")} className="inline-flex items-center justify-center gap-2 rounded-lg border border-slate-300 bg-white px-4 py-2.5 text-sm font-semibold text-slate-700 hover:border-red-300 hover:bg-red-50 hover:text-red-700 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/15 dark:bg-transparent dark:text-slate-200 dark:hover:bg-red-500/10 dark:hover:text-red-300">
-                <XCircle className="h-4 w-4" aria-hidden="true" />Rechazar
+                <XCircle className="h-4 w-4" aria-hidden="true" />No acepto la cotización
+              </button>
+              <button type="button" onClick={() => setConfirmar("cambios")} className="inline-flex items-center justify-center gap-2 rounded-lg border border-[#2E6BA8]/40 bg-white px-4 py-2.5 text-sm font-semibold text-[#1E3A5F] hover:border-[#2E6BA8] hover:bg-[#EEF3F8] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:border-white/15 dark:bg-transparent dark:text-[#93C5FD] dark:hover:bg-white/5">
+                <PencilLine className="h-4 w-4" aria-hidden="true" />Quiero cambios
               </button>
               <button type="button" onClick={() => setConfirmar("aprobar")} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E6BA8] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#2E6BA8]/30 hover:bg-[#1E5A94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8]">
                 <CheckCircle2 className="h-4 w-4" aria-hidden="true" />Sí, acepto la cotización
@@ -279,17 +278,28 @@ export function CotizacionPortalDetallePage() {
       </article>
 
       <ConfirmDialog
-        open={confirmar !== null}
-        title={confirmar === "aprobar" ? "¿Aceptar esta cotización?" : "¿Rechazar esta cotización?"}
-        description={confirmar === "aprobar"
-          ? `Confirmas la compra por ${formatCurrency(Number(c.total ?? 0), moneda)}. Generaremos la orden y te avisaremos del despacho.${conRuc && (numeroOc.trim() || archivoOc) ? " Registraremos tu orden de compra junto con la aceptación." : conRuc ? " Puedes cargar tu OC ahora o después." : ""}`
-          : "Le avisaremos al equipo. Si quieres, deja un comentario con el motivo antes de confirmar."}
-        confirmLabel={confirmar === "aprobar" ? "Sí, acepto" : "Sí, rechazar"}
-        variant={confirmar === "aprobar" ? "default" : "destructive"}
+        open={confirmar === "aprobar"}
+        title="¿Aceptar esta cotización?"
+        description={`Confirmas la compra por ${formatCurrency(Number(c.total ?? 0), moneda)}. Generaremos la orden y te avisaremos del despacho.${conRuc && (numeroOc.trim() || archivoOc) ? " Registraremos tu orden de compra junto con la aceptación." : conRuc ? " Puedes cargar tu OC ahora o después." : ""}`}
+        confirmLabel="Sí, acepto"
+        variant="default"
         isLoading={decidir.isPending}
-        loadingLabel={confirmar === "rechazar" ? "Rechazando..." : "Aceptando..."}
+        loadingLabel="Aceptando..."
         onConfirm={enviar}
         onCancel={() => setConfirmar(null)}
+      />
+      <DialogDecisionPortal
+        key={confirmar === "cambios" || confirmar === "rechazar" ? confirmar : "cerrado"}
+        open={confirmar === "cambios" || confirmar === "rechazar"}
+        tipo={confirmar === "rechazar" ? "rechazar" : "cambios"}
+        cargando={decidir.isPending}
+        error={decidir.error}
+        onCancel={() => {
+          if (decidir.isPending) return
+          setConfirmar(null)
+          decidir.reset()
+        }}
+        onConfirm={enviarDecision}
       />
     </div>
   )

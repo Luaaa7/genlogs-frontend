@@ -110,7 +110,9 @@ describe("Detalle de cotización como documento B2B", () => {
       const boton = await screen.findByRole("button", { name: "Imprimir / PDF" })
       expect(boton.className).toContain("print:hidden")
       expect(screen.getByRole("link", { name: /volver a mis cotizaciones/i }).className).toContain("print:hidden")
-      expect(screen.getByLabelText(/comentario/i).closest("div[class*='print:hidden']")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Sí, acepto la cotización" }).closest("div[class*='print:hidden']")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Quiero cambios" }).closest("div[class*='print:hidden']")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "No acepto la cotización" }).closest("div[class*='print:hidden']")).toBeTruthy()
     })
   })
 
