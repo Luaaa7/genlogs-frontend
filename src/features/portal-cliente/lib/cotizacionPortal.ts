@@ -69,6 +69,26 @@ export function estaAceptada(cotizacion: Pick<CotizacionPortal, "estado" | "codi
   return e.startsWith("APROBADA") || e.startsWith("ACEPTADA")
 }
 
+/** Pediste cambios: el equipo debe armar otra propuesta. */
+export function avisoTrasPedirCambios(
+  cotizacion: Pick<CotizacionPortal, "estado" | "codigoEstado">,
+): string | null {
+  const codigo = (cotizacion.codigoEstado ?? "").toUpperCase()
+  if (codigo === "EN_NEGOCIACION") return "Recibimos tu pedido de cambios. Te enviaremos una nueva propuesta."
+  return normalizar(cotizacion.estado ?? "").includes("NEGOCIACION")
+    ? "Recibimos tu pedido de cambios. Te enviaremos una nueva propuesta."
+    : null
+}
+
+/** No aceptaste: la cotización quedó rechazada. */
+export function avisoTrasRechazar(
+  cotizacion: Pick<CotizacionPortal, "estado" | "codigoEstado">,
+): string | null {
+  const codigo = (cotizacion.codigoEstado ?? "").toUpperCase()
+  if (codigo === "RECHAZADA") return "No aceptaste esta cotización."
+  return normalizar(cotizacion.estado ?? "").startsWith("RECHAZADA") ? "No aceptaste esta cotización." : null
+}
+
 /** Aviso bajo el estado: solo en ACEPTADA_CLIENTE. No dice que hay orden si `ordenCompra` viene vacío. */
 export function avisoOrdenTrasAceptar(
   cotizacion: Pick<CotizacionPortal, "codigoEstado" | "ordenCompra" | "numeroOcCliente">,
