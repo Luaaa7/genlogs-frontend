@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FuenteCostoItem, RegistrarCostoItemRequest, SolicitudItemInterno } from '@/api/contratos/solicitudes'
 import { FUENTES_COSTO_ITEM, type Origen } from '@/api/contratos'
@@ -64,6 +64,21 @@ function filasDe(items: SolicitudItemInterno[]): Record<number, FormCosto> {
   return Object.fromEntries(items.map((i) => [i.idItem, formDe(i)]))
 }
 
+/** El tipo de cambio del día solo llena filas en USD que todavía están vacías. */
+function conTipoCambioDia(filas: Record<number, FormCosto>, tcDia: string): Record<number, FormCosto> {
+  if (!tcDia) return filas
+  let cambio = false
+  const next = { ...filas }
+  for (const id of Object.keys(filas)) {
+    const form = filas[Number(id)]
+    if (form?.moneda === 'USD' && form.tipoCambio.trim() === '') {
+      next[Number(id)] = { ...form, tipoCambio: tcDia }
+      cambio = true
+    }
+  }
+  return cambio ? next : filas
+}
+
 function claveItems(items: SolicitudItemInterno[]): string {
   return items.map((i) => `${i.idItem}:${i.tieneCosto}:${i.costoPuestoLima}:${i.fuente}:${i.origen}:${i.moneda}`).join('|')
 }
@@ -83,6 +98,7 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, enfocar, error
   const ancla = useRef<HTMLElement>(null)
   const [filas, setFilas] = useState<Record<number, FormCosto>>(() => filasDe(items))
   const [clave, setClave] = useState(() => claveItems(items))
+  const [tcPrevio, setTcPrevio] = useState('')
   const [intento, setIntento] = useState(false)
   const { data: escala, isFetched } = useEscalaMargenes()
   const tipoCambioDia = useTipoCambio()
@@ -91,24 +107,12 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, enfocar, error
   const claveActual = claveItems(items)
   if (claveActual !== clave) {
     setClave(claveActual)
-    setFilas(filasDe(items))
+    setFilas(conTipoCambioDia(filasDe(items), tcDia))
   }
-
-  useEffect(() => {
-    if (!tcDia) return
-    setFilas((prev) => {
-      let cambio = false
-      const next = { ...prev }
-      for (const id of Object.keys(prev)) {
-        const form = prev[Number(id)]
-        if (form?.moneda === 'USD' && form.tipoCambio.trim() === '') {
-          next[Number(id)] = { ...form, tipoCambio: tcDia }
-          cambio = true
-        }
-      }
-      return cambio ? next : prev
-    })
-  }, [tcDia, clave])
+  if (tcDia !== tcPrevio) {
+    setTcPrevio(tcDia)
+    if (tcDia) setFilas((prev) => conTipoCambioDia(prev, tcDia))
+  }
 
   useLayoutEffect(() => {
     if (!enfocar) return
