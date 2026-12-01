@@ -473,7 +473,7 @@ describe('respuesta del cliente en el detalle', () => {
     http.patch.mockResolvedValue({ data: ordenInterna({ numeroOcCliente: '0207-40' }) })
     pintar('ASISTENTE_LOGISTICO')
     fireEvent.click(await screen.findByRole('button', { name: 'Registrar OC del cliente' }))
-    expect(await screen.findByRole('heading', { name: 'OC de la minera' })).toBeTruthy()
+    expect(await screen.findByRole('heading', { name: 'OC del cliente' })).toBeTruthy()
     fireEvent.change(screen.getByLabelText('N.º de OC de la minera'), { target: { value: '0207-40' } })
     fireEvent.change(screen.getByLabelText('Fecha de emisión'), { target: { value: '2026-11-20' } })
     fireEvent.change(screen.getByLabelText('Monto'), { target: { value: '118' } })
@@ -534,15 +534,29 @@ describe('respuesta del cliente en el detalle', () => {
     expect(screen.queryByRole('button', { name: 'Abrir esta versión' })).toBeNull()
   })
 
-  it('si el cliente es persona natural (DNI), no pide la OC del cliente pero sí muestra la orden', async () => {
+  it('con DNI (v3.4, opción A) la OC del cliente se confirma sin OC: la casilla viene marcada', async () => {
     tipoDocCliente = 'DNI'
     cabecera = { ...cabecera, estado: 'ACEPTADA_CLIENTE' }
     ordenes = [ordenInterna()]
+    http.patch.mockResolvedValue({ data: ordenInterna({ sinOcCliente: true, ocConfirmada: true }) })
     pintar('ASISTENTE_LOGISTICO')
     await cargar()
     expect((await screen.findAllByRole('link', { name: 'Orden 0032-10' })).length).toBeGreaterThan(0)
-    expect(screen.queryByRole('button', { name: 'Registrar OC del cliente' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Registrar orden de compra' })).toBeNull()
+    fireEvent.click(await screen.findByRole('button', { name: 'Registrar OC del cliente' }))
+    expect((screen.getByRole('checkbox', { name: /El cliente no emite OC/ }) as HTMLInputElement).checked).toBe(true)
+    expect(screen.queryByLabelText('N.º de OC de la minera')).toBeNull()
+    fireEvent.click(screen.getByRole('button', { name: 'Confirmar sin OC' }))
+    await waitFor(() => expect(http.patch).toHaveBeenCalledWith('/ordenes-compra/15/confirmar-oc', { sinOcCliente: true }))
+  })
+
+  it('una orden confirmada sin OC del cliente ya no ofrece registrarla y lo indica', async () => {
+    tipoDocCliente = 'DNI'
+    cabecera = { ...cabecera, estado: 'ACEPTADA_CLIENTE' }
+    ordenes = [ordenInterna({ sinOcCliente: true, ocConfirmada: true })]
+    pintar('ASISTENTE_LOGISTICO')
+    expect(await screen.findByText('Sin OC del cliente')).toBeTruthy()
+    expect(screen.queryByRole('button', { name: 'Registrar OC del cliente' })).toBeNull()
   })
 
   it('con DNI, al registrar que el cliente aceptó, la orden automática aparece al instante sin recargar', async () => {
@@ -565,7 +579,8 @@ describe('respuesta del cliente en el detalle', () => {
     await waitFor(() => expect(screen.getAllByRole('link', { name: 'Orden 0032-10' })).toHaveLength(2))
     expect(screen.queryByRole('heading', { name: 'Registrar respuesta del cliente' })).toBeNull()
     expect(screen.queryByRole('button', { name: 'Registrar orden de compra' })).toBeNull()
-    expect(screen.queryByRole('button', { name: 'Registrar OC del cliente' })).toBeNull()
+    // v3.4 (opción A): con DNI ya se puede confirmar la orden sin OC del cliente.
+    expect(await screen.findByRole('button', { name: 'Registrar OC del cliente' })).toBeTruthy()
   })
 
   describe('Registrar orden de compra según el documento del cliente', () => {

@@ -173,4 +173,52 @@ describe('OC de la minera', () => {
       expect(onCerrar).not.toHaveBeenCalled()
     })
   })
+
+  describe('el cliente no emite OC (v3.4, opción A)', () => {
+    function pintarPanelCliente(parcial: Partial<OrdenCompra>, clientePersonaNatural: boolean, onCerrar = vi.fn()) {
+      const cliente = new QueryClient({ defaultOptions: { queries: { retry: false }, mutations: { retry: false } } })
+      render(
+        <QueryClientProvider client={cliente}>
+          <OcMineraPanel orden={orden({ codigoCotizacion: 'COT-9', ...parcial })} puedeEditar
+            clientePersonaNatural={clientePersonaNatural} onCerrar={onCerrar} />
+        </QueryClientProvider>,
+      )
+      return onCerrar
+    }
+
+    it('con DNI la casilla viene marcada, sin PDF ni número, y el monto es según la cotización', () => {
+      pintarPanelCliente({}, true)
+      expect((screen.getByRole('checkbox', { name: /El cliente no emite OC/ }) as HTMLInputElement).checked).toBe(true)
+      expect(screen.queryByLabelText(/PDF de la OC/)).toBeNull()
+      expect(screen.queryByLabelText(/N.º de OC de la minera/)).toBeNull()
+      expect(screen.getByText(/aceptación de la cotización COT-9/)).toBeTruthy()
+      expect(screen.getByText(/Monto según la cotización/)).toBeTruthy()
+    })
+
+    it('con RUC la casilla es opcional y viene sin marcar', () => {
+      pintarPanelCliente({}, false)
+      const casilla = screen.getByRole('checkbox', { name: /El cliente no emite OC/ }) as HTMLInputElement
+      expect(casilla.checked).toBe(false)
+      expect(screen.getByLabelText(/N.º de OC de la minera/)).toBeTruthy()
+      fireEvent.click(casilla)
+      expect(screen.queryByLabelText(/N.º de OC de la minera/)).toBeNull()
+      expect(screen.getByRole('button', { name: 'Confirmar sin OC' })).toBeTruthy()
+    })
+
+    it('Confirmar sin OC manda solo sinOcCliente y cierra la ventana', async () => {
+      const patch = vi.spyOn(axiosClient, 'patch').mockResolvedValueOnce({ data: orden({ sinOcCliente: true, ocConfirmada: true }) })
+      const onCerrar = pintarPanelCliente({}, true)
+      fireEvent.click(screen.getByRole('button', { name: 'Confirmar sin OC' }))
+      await waitFor(() => expect(onCerrar).toHaveBeenCalledTimes(1))
+      expect(patch).toHaveBeenCalledWith('/ordenes-compra/1/confirmar-oc', { sinOcCliente: true })
+    })
+
+    it('una orden ya confirmada sin OC muestra el respaldo en vez del formulario', () => {
+      render(<OcMineraForm orden={orden({ sinOcCliente: true, codigoCotizacion: 'COT-9', montoOcCliente: 1180 })}
+        puedeEditar={false} onConfirmar={vi.fn()} />)
+      expect(screen.getByText('El cliente no emite OC')).toBeTruthy()
+      expect(screen.getByText(/Aceptación de la cotización COT-9/)).toBeTruthy()
+      expect(screen.queryByRole('button', { name: 'Confirmar' })).toBeNull()
+    })
+  })
 })

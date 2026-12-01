@@ -247,6 +247,9 @@ const CotizacionDetalleContenido: React.FC = () => {
   const puedeRegistrarCliente = asistente && (estado === 'ENVIADA' || estado === 'EN_NEGOCIACION');
   const numeroInterno = ordenGenerada?.numeroOrdenCompra ?? ordenGenerada?.numero ?? '';
   const numeroOcCliente = ordenGenerada?.numeroOcCliente?.trim() ?? '';
+  // v3.4: la OC queda resuelta con su número o confirmada sin OC del cliente (el respaldo es esta cotización).
+  const sinOcCliente = !!ordenGenerada?.sinOcCliente;
+  const ocResuelta = !!numeroOcCliente || sinOcCliente;
   const puedeCompletarOc = asistente || permisos.gestionarOrdenes;
 
   // Totales: los del servidor; si no vienen, se calculan de las líneas.
@@ -419,11 +422,15 @@ const CotizacionDetalleContenido: React.FC = () => {
               </Link>
             </Button>
           )}
-          {clienteAcepto && ordenGenerada && !numeroOcCliente && puedeCompletarOc && !clienteNatural && (
+          {/* v3.4 (opción A): también con DNI; ahí el panel abre con «El cliente no emite OC» marcado. */}
+          {clienteAcepto && ordenGenerada && !ocResuelta && puedeCompletarOc && !cargandoCliente && (
             <Button onClick={() => setOcClienteAbierta(true)}>Registrar OC del cliente</Button>
           )}
           {clienteAcepto && ordenGenerada && numeroOcCliente && (
             <span className="text-sm font-medium tabular-nums">{numeroOcCliente}</span>
+          )}
+          {clienteAcepto && ordenGenerada && sinOcCliente && (
+            <span className="text-sm text-muted-foreground">Sin OC del cliente</span>
           )}
           {accionPrincipal}
         </div>
@@ -562,10 +569,11 @@ const CotizacionDetalleContenido: React.FC = () => {
           codigoCotizacion={cotizacion.codigoCotizacion ?? cotizacion.codigo}
         />
       )}
-      {ocClienteAbierta && ordenGenerada && !numeroOcCliente && (
+      {ocClienteAbierta && ordenGenerada && !ocResuelta && (
         <OcMineraPanel
           orden={ordenGenerada}
           puedeEditar={puedeCompletarOc}
+          clientePersonaNatural={clienteNatural}
           onCerrar={() => setOcClienteAbierta(false)}
         />
       )}
