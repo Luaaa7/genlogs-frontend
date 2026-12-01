@@ -1,5 +1,5 @@
 import type { PageResponse } from '@/types/common.types'
-import type { CanalSolicitud, EstadoSolicitud, Origen, TipoPlazo } from './enumeraciones'
+import type { CanalSolicitud, EstadoSolicitud, MotivoNoCotizable, Origen, TipoPlazo } from './enumeraciones'
 
 /**
  * Contrato del endpoint unico de solicitudes (Paso 0). Lo implementa BE-B
@@ -66,6 +66,7 @@ export interface SolicitudCreadaResponse {
  *   GET   /solicitudes/{id}/historial      EventoSolicitud[]
  *   GET   /solicitudes/{id}/items          ItemIdentificacionResponse[] (idItem, tieneCosto, costoPuestoLima en soles)
  *   PUT   /solicitudes/{id}/items/{idItem}/costo  RegistrarCostoItemRequest. Solo EN_REVISION. Asistente Logístico o Jefe.
+ *   POST  /solicitudes/{id}/no-cotizable   MarcarNoCotizableRequest. Cierra en RECHAZADA.
  */
 export const rutaSolicitudIniciar = (id: number) => `${RUTA_SOLICITUDES}/${id}/iniciar`
 export const rutaSolicitudPausar = (id: number) => `${RUTA_SOLICITUDES}/${id}/pausar`
@@ -77,6 +78,7 @@ export const rutaSolicitudDetalle = (id: number) => `${RUTA_SOLICITUDES}/${id}`
 export const rutaSolicitudCotizacion = (id: number) => `${RUTA_SOLICITUDES}/${id}/cotizacion`
 export const rutaSolicitudItems = (id: number) => `${RUTA_SOLICITUDES}/${id}/items`
 export const rutaSolicitudItemCosto = (id: number, idItem: number) => `${RUTA_SOLICITUDES}/${id}/items/${idItem}/costo`
+export const rutaSolicitudNoCotizable = (id: number) => `${RUTA_SOLICITUDES}/${id}/no-cotizable`
 
 /**
  * Valores que acepta RegistrarCostoItemRequest.fuente (el backend normaliza
@@ -118,6 +120,12 @@ export interface ReclasificarSolicitudRequest {
 /** Solo el Jefe. */
 export interface ReasignarSolicitudRequest {
   idUsuario: number
+}
+
+/** Cierra la solicitud sin cotizar. El motivo es interno; mensajeCliente (10–500, recortado) lo ve el cliente. */
+export interface MarcarNoCotizableRequest {
+  motivo: MotivoNoCotizable | string
+  mensajeCliente: string
 }
 
 /** Repuesto de la solicitud visto por el equipo interno (espejo de ItemIdentificacionResponse). */
@@ -192,6 +200,10 @@ export interface SolicitudInternaResponse {
   /** Cotización creada desde esta solicitud, si ya existe. */
   idCotizacion?: number | null
   codigoCotizacion?: string | null
+  /** Código de MotivoNoCotizable. Solo en RECHAZADA; el cliente no lo ve. */
+  motivoNoCotizable?: string | null
+  /** Texto que se muestra al cliente en el portal (mensajeNoCotizable). */
+  mensajeCliente?: string | null
 }
 
 /**

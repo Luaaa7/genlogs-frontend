@@ -172,6 +172,22 @@ describe("Detalle de cotización como documento B2B", () => {
       expect(await screen.findByText(/Recibimos tu orden de compra N\.º OC-4500123/)).toBeTruthy()
     })
 
+    it("aceptada sin OC de un RUC deja adjuntar número y PDF", async () => {
+      pintar({ ...aceptada, ordenCompra: null })
+      expect(await screen.findByRole("button", { name: "Enviar mi OC" })).toBeTruthy()
+      expect(screen.getByLabelText("N.º de tu orden de compra")).toBeTruthy()
+    })
+
+    it("con DNI no pide OC ni al aceptar ni después", async () => {
+      vi.mocked(obtenerCuentaPortal).mockResolvedValue({
+        nombre: "Rosa", correo: "rosa@x.pe", perfilCompleto: true, empresa: "Rosa Quispe", tipoDocumento: "DNI",
+      })
+      pintar({ ...aceptada, estado: "Enviada", codigoEstado: "ENVIADA", puedeDecidir: true })
+      await screen.findByRole("button", { name: "Aprobar cotización" })
+      expect(screen.queryByLabelText("N.º de tu orden de compra")).toBeNull()
+      expect(screen.queryByRole("button", { name: "Enviar mi OC" })).toBeNull()
+    })
+
     it("en cotizaciones no aceptadas no hay aviso", async () => {
       pintar({ ...aceptada, estado: "Enviada", codigoEstado: "ENVIADA", ordenCompra: { numero: "0008-10", estado: "Registrada" } })
       await screen.findByRole("heading", { level: 1, name: "20260610-01ADM" })

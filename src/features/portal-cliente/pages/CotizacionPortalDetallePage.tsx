@@ -7,11 +7,14 @@ import CargandoSpinner from "@/components/ui/CargandoSpinner"
 import { ConfirmDialog } from "@/components/ui/ConfirmDialog"
 import { ErrorBanner } from "@/components/ui/ErrorBanner"
 import { EstadoBadge } from "@/components/ui/EstadoBadge"
+import { BotonCargando } from "../components/BotonCargando"
+import { OcClientePortalCampos } from "../components/OcClientePortalCampos"
 import { formatCurrency } from "@/lib/formatters/currency"
 import { mensajeError } from "@/lib/errores"
-import { useCotizacionPortal, useDecidirCotizacion } from "../hooks/useCotizacionesPortal"
+import { useCotizacionPortal, useDecidirCotizacion, useRegistrarOcCliente } from "../hooks/useCotizacionesPortal"
 import { useCuentaPortal } from "../hooks/useCuentaPortal"
 import { avisoOrdenTrasAceptar, cantidadConUnidad, esCotizacionAnulada, puedeDecidir, tonoEstadoCotizacion } from "../lib/cotizacionPortal"
+import { puedeAdjuntarOcTrasAceptar, puedeSubirOcEnPortal } from "../lib/ocClientePortal"
 
 const MAX_COMENTARIO = 300
 const NOMBRE_MONEDA: Record<string, string> = { PEN: "Soles (PEN)", USD: "Dólares (USD)" }
@@ -34,9 +37,15 @@ export function CotizacionPortalDetallePage() {
   const idNumero = Number(id)
   const query = useCotizacionPortal(idNumero)
   const decidir = useDecidirCotizacion(idNumero)
-  const razonSocial = useCuentaPortal().data?.empresa ?? ""
+  const registrarOc = useRegistrarOcCliente(idNumero)
+  const cuenta = useCuentaPortal().data
+  const razonSocial = cuenta?.empresa ?? ""
+  const conRuc = puedeSubirOcEnPortal(cuenta)
   const [comentario, setComentario] = useState("")
   const [confirmar, setConfirmar] = useState<"aprobar" | "rechazar" | null>(null)
+  const [numeroOc, setNumeroOc] = useState("")
+  const [archivoOc, setArchivoOc] = useState<File | null>(null)
+  const [errorArchivoOc, setErrorArchivoOc] = useState<string | null>(null)
 
   if (query.isPending) return <CargandoSpinner texto="Cargando cotización..." />
   if (query.isError || !query.data) return <ErrorBanner message="No pudimos cargar la cotización." onRetry={() => query.refetch()} />
@@ -44,11 +53,29 @@ export function CotizacionPortalDetallePage() {
   const moneda = c.moneda ?? "PEN"
   const abierta = puedeDecidir(c)
   const avisoOrden = avisoOrdenTrasAceptar(c)
+  const adjuntarOc = puedeAdjuntarOcTrasAceptar(c, cuenta)
+  const ocParaEnviar = conRuc
+    ? { numeroOcCliente: numeroOc.trim() || undefined, archivo: archivoOc ?? undefined }
+    : {}
 
   function enviar() {
     if (!confirmar) return
     const motivo = comentario.trim() || undefined
-    decidir.mutate({ decision: confirmar, motivo }, { onSettled: () => setConfirmar(null) })
+    decidir.mutate(
+      confirmar === "aprobar" ? { decision: "aprobar", motivo, ...ocParaEnviar } : { decision: "rechazar", motivo },
+      { onSettled: () => setConfirmar(null) },
+    )
+  }
+
+  function enviarOcAceptada() {
+    if (!ocParaEnviar.numeroOcCliente && !ocParaEnviar.archivo) return
+    registrarOc.mutate(ocParaEnviar, {
+      onSuccess: () => {
+        setNumeroOc("")
+        setArchivoOc(null)
+        setErrorArchivoOc(null)
+      },
+    })
   }
 
   return (
@@ -178,6 +205,19 @@ export function CotizacionPortalDetallePage() {
               <MessageSquareText className="h-4 w-4 text-[#2E6BA8] dark:text-[#60A5FA]" aria-hidden="true" />
               Tu decisión
             </p>
+            {conRuc && (
+              <OcClientePortalCampos
+                numero={numeroOc}
+                archivo={archivoOc}
+                errorArchivo={errorArchivoOc}
+                disabled={decidir.isPending}
+                onNumero={setNumeroOc}
+                onArchivo={(archivo, error) => {
+                  setArchivoOc(archivo)
+                  setErrorArchivoOc(error)
+                }}
+              />
+            )}
             <label htmlFor="comentario-cotizacion" className="mt-3 block text-sm font-medium">Comentario (opcional)</label>
             <textarea
               id="comentario-cotizacion"
@@ -201,11 +241,43 @@ export function CotizacionPortalDetallePage() {
         )}
       </article>
 
+      {adjuntarOc && (
+        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0F213D] sm:p-8 print:hidden">
+          <OcClientePortalCampos
+            numero={numeroOc}
+            archivo={archivoOc}
+            errorArchivo={errorArchivoOc}
+            disabled={registrarOc.isPending}
+            onNumero={setNumeroOc}
+            onArchivo={(archivo, error) => {
+              setArchivoOc(archivo)
+              setErrorArchivoOc(error)
+            }}
+          />
+          {registrarOc.isError && (
+            <p role="alert" className="mt-3 text-sm text-destructive">
+              {mensajeError(registrarOc.error, "No se pudo registrar tu orden de compra.")}
+            </p>
+          )}
+          <div className="mt-4 flex justify-end">
+            <BotonCargando
+              type="button"
+              cargando={registrarOc.isPending}
+              textoCargando="Registrando OC..."
+              disabled={!numeroOc.trim() && !archivoOc}
+              onClick={enviarOcAceptada}
+            >
+              Enviar mi OC
+            </BotonCargando>
+          </div>
+        </section>
+      )}
+
       <ConfirmDialog
         open={confirmar !== null}
         title={confirmar === "aprobar" ? "¿Aprobar esta cotización?" : "¿Rechazar esta cotización?"}
         description={confirmar === "aprobar"
-          ? `Confirmas la compra por ${formatCurrency(Number(c.total ?? 0), moneda)}. Generaremos la orden y te avisaremos del despacho.`
+          ? `Confirmas la compra por ${formatCurrency(Number(c.total ?? 0), moneda)}. Generaremos la orden y te avisaremos del despacho.${conRuc && (numeroOc.trim() || archivoOc) ? " Registraremos tu orden de compra junto con la aprobación." : conRuc ? " Puedes cargar tu OC ahora o después." : ""}`
           : "Le avisaremos al equipo. Si quieres, deja un comentario con el motivo antes de confirmar."}
         confirmLabel={confirmar === "aprobar" ? "Sí, aprobar" : "Sí, rechazar"}
         variant={confirmar === "aprobar" ? "default" : "destructive"}

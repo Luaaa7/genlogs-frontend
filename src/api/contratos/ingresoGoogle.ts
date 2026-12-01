@@ -30,6 +30,8 @@ export interface CuentaPortalResponse {
   correo: string
   perfilCompleto: boolean
   empresa?: string | null
+  /** RUC (empresa) o DNI (persona natural). Sin este dato se asume empresa. */
+  tipoDocumento?: TipoDocumentoPortal | string | null
 }
 
 /** Tipo de documento con el que se registra la cuenta: empresa o persona con negocio (RUC) o persona natural (DNI). */

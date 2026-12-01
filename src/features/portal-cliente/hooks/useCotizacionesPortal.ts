@@ -1,5 +1,11 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { portalCotizacionesApi } from "@/api/portalCotizacionesApi"
+import { portalCotizacionesApi, type CotizacionPortal, type OcClientePortal } from "@/api/portalCotizacionesApi"
+
+function refrescarPortal(queryClient: ReturnType<typeof useQueryClient>, id: number, cotizacion: CotizacionPortal) {
+  queryClient.setQueryData(["portal-cotizacion", id], cotizacion)
+  queryClient.invalidateQueries({ queryKey: ["portal-cotizaciones"] })
+  queryClient.invalidateQueries({ queryKey: ["portal-pedidos"] })
+}
 
 export function useCotizacionesPortal() {
   return useQuery({ queryKey: ["portal-cotizaciones"], queryFn: portalCotizacionesApi.listar })
@@ -17,12 +23,24 @@ export function useCotizacionPortal(id: number | undefined) {
 export function useDecidirCotizacion(id: number) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: ({ decision, motivo }: { decision: "aprobar" | "rechazar"; motivo?: string }) =>
-      decision === "aprobar" ? portalCotizacionesApi.aprobar(id, motivo) : portalCotizacionesApi.rechazar(id, motivo),
-    onSuccess: (cotizacion) => {
-      queryClient.setQueryData(["portal-cotizacion", id], cotizacion)
-      queryClient.invalidateQueries({ queryKey: ["portal-cotizaciones"] })
-      queryClient.invalidateQueries({ queryKey: ["portal-pedidos"] })
+    mutationFn: ({
+      decision, motivo, numeroOcCliente, archivo,
+    }: { decision: "aprobar" | "rechazar"; motivo?: string } & OcClientePortal) => {
+      if (decision !== "aprobar") return portalCotizacionesApi.rechazar(id, motivo)
+      if (numeroOcCliente || archivo) {
+        return portalCotizacionesApi.aprobar(id, motivo, { numeroOcCliente, archivo })
+      }
+      return portalCotizacionesApi.aprobar(id, motivo)
     },
+    onSuccess: (cotizacion) => refrescarPortal(queryClient, id, cotizacion),
+  })
+}
+
+/** Cliente RUC que ya aceptó y todavía no cargó su OC. */
+export function useRegistrarOcCliente(id: number) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: (oc: OcClientePortal) => portalCotizacionesApi.registrarOcCliente(id, oc),
+    onSuccess: (cotizacion) => refrescarPortal(queryClient, id, cotizacion),
   })
 }

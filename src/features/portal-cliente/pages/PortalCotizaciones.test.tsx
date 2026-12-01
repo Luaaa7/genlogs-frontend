@@ -100,6 +100,21 @@ describe("Detalle de cotización: revisar y aprobar en 2 clics", () => {
     expect(await screen.findByText("Tu cotización fue aceptada. Estamos generando tu orden de compra.")).toBeTruthy()
   })
 
+  it("con RUC muestra N.º y PDF de OC al aprobar y los envía", async () => {
+    vi.spyOn(portalCotizacionesApi, "detalle").mockResolvedValue(enviada)
+    const aprobar = vi.spyOn(portalCotizacionesApi, "aprobar").mockResolvedValue({
+      ...enviada, estado: "Aceptada por el cliente", codigoEstado: "ACEPTADA_CLIENTE", numeroOcCliente: "OC-4500",
+    })
+    renderEn("/portal/cotizaciones/7")
+    await screen.findByText("Filtro de aceite 1R-0750")
+    expect(screen.getByLabelText("N.º de tu orden de compra")).toBeTruthy()
+    expect(screen.getByLabelText("PDF de tu OC")).toBeTruthy()
+    fireEvent.change(screen.getByLabelText("N.º de tu orden de compra"), { target: { value: "OC-4500" } })
+    fireEvent.click(screen.getByRole("button", { name: "Aprobar cotización" }))
+    fireEvent.click(await screen.findByRole("button", { name: "Sí, aprobar" }))
+    await waitFor(() => expect(aprobar).toHaveBeenCalledWith(7, undefined, { numeroOcCliente: "OC-4500", archivo: undefined }))
+  })
+
   it("al aceptar, el aviso usa la respuesta del POST sin recargar el detalle", async () => {
     const detalle = vi.spyOn(portalCotizacionesApi, "detalle").mockResolvedValue(enviada)
     vi.spyOn(portalCotizacionesApi, "aprobar").mockResolvedValue({
