@@ -8,7 +8,7 @@ interface Props {
   buscar: boolean
 }
 
-/** Repuestos de la solicitud. En búsqueda, cada uno trae accesos rápidos a Google, eBay, Amazon y Alibaba (pestaña nueva). */
+/** Repuestos de la solicitud. En búsqueda, cada uno trae accesos rápidos a Google, eBay, Amazon y Mercado Libre (pestaña nueva). */
 export function ItemsSolicitud({ items, buscar }: Props) {
   return (
     <section aria-labelledby="items-solicitud" className="rounded-xl border border-border bg-card p-5">

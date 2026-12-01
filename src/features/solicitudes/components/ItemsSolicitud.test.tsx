@@ -24,10 +24,10 @@ describe('ItemsSolicitud', () => {
     expect(screen.queryByRole('link', { name: /google/i })).toBeNull()
   })
 
-  it('con buscar=true cada ítem trae Google, eBay, Amazon y Alibaba que abren en pestaña nueva y de forma segura', () => {
+  it('con buscar=true cada ítem trae Google, eBay, Amazon y Mercado Libre que abren en pestaña nueva y de forma segura', () => {
     render(<ItemsSolicitud items={[item(1), item(2, { numeroParte: null, descripcion: 'Sello de goma' })]} buscar />)
     const primera = within(fila('Repuesto 1'))
-    for (const nombre of ['Google', 'eBay', 'Amazon', 'Alibaba']) {
+    for (const nombre of ['Google', 'eBay', 'Amazon', 'Mercado Libre']) {
       const enlace = primera.getByRole('link', { name: new RegExp(`${nombre}`, 'i') })
       expect(enlace.getAttribute('target')).toBe('_blank')
       expect(enlace.getAttribute('rel')).toBe('noopener noreferrer')

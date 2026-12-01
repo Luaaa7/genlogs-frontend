@@ -64,7 +64,7 @@ describe('Configuración > Fuentes de búsqueda (L2, BPMN 9-A)', () => {
 
   it('muestra una tarjeta por tienda con su estado en palabras y el último error', async () => {
     await renderPagina()
-    expect(await screen.findAllByRole('region')).toHaveLength(6)
+    expect(await screen.findAllByRole('region')).toHaveLength(4)
     const libre = tarjeta('Mercado Libre')
     expect(within(libre).getByText('Sin configurar')).toBeTruthy()
     expect(within(libre).getByText('Falta la cuenta de búsqueda.')).toBeTruthy()
@@ -75,8 +75,8 @@ describe('Configuración > Fuentes de búsqueda (L2, BPMN 9-A)', () => {
     expect(within(sinReglas).queryByText('Con error')).toBeNull()
     expect(within(tarjeta('eBay')).getByText('Con error')).toBeTruthy()
     expect(within(tarjeta('eBay')).getByText('La tienda bloqueó la lectura.')).toBeTruthy()
-    expect(within(tarjeta('Alibaba')).getByText('Requiere verificación')).toBeTruthy()
-    expect(within(tarjeta('AliExpress')).getByText('6 de 10')).toBeTruthy()
+    expect(screen.queryByRole('region', { name: 'Alibaba' })).toBeNull()
+    expect(screen.queryByRole('region', { name: 'AliExpress' })).toBeNull()
   })
 
   it('con reglasFaltantes muestra «Sin configurar» con lo que falta, aunque la base diga Con error (EF2/EF3)', async () => {
@@ -143,16 +143,21 @@ describe('Configuración > Fuentes de búsqueda (L2, BPMN 9-A)', () => {
   })
 
   it('«Activar» solo con la sesión activa y 4 o más aciertos de 10 (D-37)', async () => {
+    api.listarFuentes.mockResolvedValue([
+      fuente({ codigo: 'EBAY', nombre: 'eBay', estado: 'CON_ERROR', tieneUsuario: true, tieneClave: true }),
+      fuente({ codigo: 'AMAZON', nombre: 'Amazon', estado: 'ACTIVA', aciertosPrueba: 3, tieneUsuario: true, tieneClave: true }),
+      fuente({ codigo: 'MERCADO_LIBRE', nombre: 'Mercado Libre', estado: 'ACTIVA', aciertosPrueba: 8, tieneUsuario: true, tieneClave: true }),
+    ])
     await renderPagina()
     await screen.findAllByRole('region')
     expect(boton(tarjeta('Amazon'), 'Activar').disabled).toBe(true)
     expect(within(tarjeta('Amazon')).getByText(/4 o más aciertos/)).toBeTruthy()
     expect(boton(tarjeta('eBay'), 'Activar').disabled).toBe(true)
 
-    const aliexpress = tarjeta('AliExpress')
-    expect(boton(aliexpress, 'Activar').disabled).toBe(false)
-    fireEvent.click(within(aliexpress).getByRole('button', { name: 'Activar' }))
-    await waitFor(() => expect(api.activarFuente).toHaveBeenCalledWith('ALIEXPRESS', true))
+    const libre = tarjeta('Mercado Libre')
+    expect(boton(libre, 'Activar').disabled).toBe(false)
+    fireEvent.click(within(libre).getByRole('button', { name: 'Activar' }))
+    await waitFor(() => expect(api.activarFuente).toHaveBeenCalledWith('MERCADO_LIBRE', true))
   })
 
   it('pausa y límite diario se validan antes de guardar', async () => {

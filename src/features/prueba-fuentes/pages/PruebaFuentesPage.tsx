@@ -9,6 +9,7 @@ import { avisar } from '@/lib/avisos'
 import { cn } from '@/lib/utils/utils'
 import type { ConsultaTienda, CorridaGuardada, FichaPrueba, ResumenTienda } from '@/api/pruebaFuentesApi'
 import { useBuscarPrueba, useGuardarCorrida, useResumenPrueba } from '../hooks/usePruebaFuentes'
+import { esFuenteVisible } from '@/lib/fuentesVisibles'
 import {
   ACIERTOS_MINIMOS,
   PEDIDOS,
@@ -63,7 +64,7 @@ export function PruebaFuentesPage() {
       <TablaAciertos
         cargando={resumen.isLoading}
         error={resumen.isError}
-        tiendas={resumen.data ?? []}
+        tiendas={(resumen.data ?? []).filter((t) => esFuenteVisible(t.codigo))}
         onReintentar={() => resumen.refetch()}
       />
 
@@ -176,7 +177,7 @@ function NuevoPedido({ nombres, pedidos, onAgregar }: {
       { marca: marca.trim(), numeroParte: numeroParte.trim() },
       {
         onSuccess: (consultas) => {
-          setActual({ pedido, consultas })
+          setActual({ pedido, consultas: consultas.filter((c) => esFuenteVisible(c.codigo)) })
           setMarcas({})
         },
         onError: (err) => setError(mensajeDe(err, 'No se pudo buscar en las tiendas. Inténtalo de nuevo.')),
