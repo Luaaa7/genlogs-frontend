@@ -234,55 +234,60 @@ export function CotizacionPortalDetallePage() {
                 <XCircle className="h-4 w-4" aria-hidden="true" />Rechazar
               </button>
               <button type="button" onClick={() => setConfirmar("aprobar")} className="inline-flex items-center justify-center gap-2 rounded-lg bg-[#2E6BA8] px-5 py-2.5 text-sm font-semibold text-white shadow-md shadow-[#2E6BA8]/30 hover:bg-[#1E5A94] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring dark:bg-[#2563EB] dark:hover:bg-[#1D4ED8]">
-                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />Aprobar cotización
+                <CheckCircle2 className="h-4 w-4" aria-hidden="true" />Sí, acepto la cotización
               </button>
+            </div>
+          </div>
+        )}
+        {adjuntarOc && (
+          <div className="border-t border-slate-200 bg-[#F8FAFC] px-5 py-6 dark:border-white/10 dark:bg-[#0B1A33] sm:px-8 print:hidden">
+            <p className="flex items-center gap-2 text-sm font-semibold text-[#183153] dark:text-slate-100">
+              <CheckCircle2 className="h-4 w-4 text-[#2E6BA8] dark:text-[#60A5FA]" aria-hidden="true" />
+              Completa tu aceptación
+            </p>
+            <OcClientePortalCampos
+              numero={numeroOc}
+              archivo={archivoOc}
+              errorArchivo={errorArchivoOc}
+              disabled={registrarOc.isPending}
+              ayuda="La cotización ya está aceptada. Adjunta el N.º y el PDF de tu OC y pulsa Sí, acepto la cotización."
+              onNumero={setNumeroOc}
+              onArchivo={(archivo, error) => {
+                setArchivoOc(archivo)
+                setErrorArchivoOc(error)
+              }}
+            />
+            {registrarOc.isError && (
+              <p role="alert" className="mt-3 text-sm text-destructive">
+                {mensajeError(registrarOc.error, "No se pudo registrar tu orden de compra.")}
+              </p>
+            )}
+            <div className="mt-4 flex justify-end">
+              <BotonCargando
+                type="button"
+                cargando={registrarOc.isPending}
+                textoCargando="Registrando OC..."
+                disabled={!numeroOc.trim() && !archivoOc}
+                icono={<CheckCircle2 className="mr-2 h-4 w-4" aria-hidden="true" />}
+                onClick={enviarOcAceptada}
+              >
+                Sí, acepto la cotización
+              </BotonCargando>
             </div>
           </div>
         )}
       </article>
 
-      {adjuntarOc && (
-        <section className="mt-4 rounded-2xl border border-slate-200 bg-white p-5 shadow-sm dark:border-white/10 dark:bg-[#0F213D] sm:p-8 print:hidden">
-          <OcClientePortalCampos
-            numero={numeroOc}
-            archivo={archivoOc}
-            errorArchivo={errorArchivoOc}
-            disabled={registrarOc.isPending}
-            onNumero={setNumeroOc}
-            onArchivo={(archivo, error) => {
-              setArchivoOc(archivo)
-              setErrorArchivoOc(error)
-            }}
-          />
-          {registrarOc.isError && (
-            <p role="alert" className="mt-3 text-sm text-destructive">
-              {mensajeError(registrarOc.error, "No se pudo registrar tu orden de compra.")}
-            </p>
-          )}
-          <div className="mt-4 flex justify-end">
-            <BotonCargando
-              type="button"
-              cargando={registrarOc.isPending}
-              textoCargando="Registrando OC..."
-              disabled={!numeroOc.trim() && !archivoOc}
-              onClick={enviarOcAceptada}
-            >
-              Enviar mi OC
-            </BotonCargando>
-          </div>
-        </section>
-      )}
-
       <ConfirmDialog
         open={confirmar !== null}
-        title={confirmar === "aprobar" ? "¿Aprobar esta cotización?" : "¿Rechazar esta cotización?"}
+        title={confirmar === "aprobar" ? "¿Aceptar esta cotización?" : "¿Rechazar esta cotización?"}
         description={confirmar === "aprobar"
-          ? `Confirmas la compra por ${formatCurrency(Number(c.total ?? 0), moneda)}. Generaremos la orden y te avisaremos del despacho.${conRuc && (numeroOc.trim() || archivoOc) ? " Registraremos tu orden de compra junto con la aprobación." : conRuc ? " Puedes cargar tu OC ahora o después." : ""}`
+          ? `Confirmas la compra por ${formatCurrency(Number(c.total ?? 0), moneda)}. Generaremos la orden y te avisaremos del despacho.${conRuc && (numeroOc.trim() || archivoOc) ? " Registraremos tu orden de compra junto con la aceptación." : conRuc ? " Puedes cargar tu OC ahora o después." : ""}`
           : "Le avisaremos al equipo. Si quieres, deja un comentario con el motivo antes de confirmar."}
-        confirmLabel={confirmar === "aprobar" ? "Sí, aprobar" : "Sí, rechazar"}
+        confirmLabel={confirmar === "aprobar" ? "Sí, acepto" : "Sí, rechazar"}
         variant={confirmar === "aprobar" ? "default" : "destructive"}
         isLoading={decidir.isPending}
-        loadingLabel={confirmar === "rechazar" ? "Rechazando..." : "Aprobando..."}
+        loadingLabel={confirmar === "rechazar" ? "Rechazando..." : "Aceptando..."}
         onConfirm={enviar}
         onCancel={() => setConfirmar(null)}
       />
