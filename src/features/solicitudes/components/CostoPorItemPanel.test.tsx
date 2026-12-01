@@ -1,8 +1,14 @@
-import { describe, expect, it, vi } from 'vitest'
+import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { fireEvent, render, screen } from '@testing-library/react'
 import { MemoryRouter } from 'react-router-dom'
 import type { SolicitudItemInterno } from '@/api/contratos/solicitudes'
 import { CostoPorItemPanel } from './CostoPorItemPanel'
+
+const tipoCambioDia = vi.hoisted(() => vi.fn(() => ({ data: null as { valor: number } | null })))
+
+vi.mock('@/features/tipo-cambio/hooks/useTipoCambio', () => ({
+  useTipoCambio: () => tipoCambioDia(),
+}))
 
 vi.mock('@/features/configuracion/hooks/useMargenes', () => ({
   useEscalaMargenes: () => ({
@@ -36,6 +42,10 @@ function pintar(items: SolicitudItemInterno[] = [item], onGuardar = vi.fn()) {
 }
 
 describe('CostoPorItemPanel', () => {
+  beforeEach(() => {
+    tipoCambioDia.mockReturnValue({ data: null })
+  })
+
   it('muestra en vivo el costo puesto en Lima, el margen sugerido, el mínimo y el precio', () => {
     pintar()
     fireEvent.change(screen.getByLabelText('Costo'), { target: { value: '60' } })
@@ -82,6 +92,19 @@ describe('CostoPorItemPanel', () => {
     expect(onGuardar).toHaveBeenCalledWith([
       expect.objectContaining({ fuente: 'OTRO', fuenteDetalle: 'Feria local', idItem: 21 }),
     ])
+  })
+
+  it('en USD toma el tipo de cambio del día y muestra el costo en soles y el margen', () => {
+    tipoCambioDia.mockReturnValue({ data: { valor: 3.8 } })
+    pintar([{ ...item, descripcion: 'Adaptador', moneda: 'USD' }])
+    fireEvent.change(screen.getByLabelText('Costo'), { target: { value: '199.79' } })
+    fireEvent.change(screen.getByLabelText('Fuente'), { target: { value: 'PROVEEDOR' } })
+    fireEvent.change(screen.getByLabelText('Origen'), { target: { value: 'NACIONAL' } })
+    expect((screen.getByLabelText('Tipo de cambio') as HTMLInputElement).value).toBe('3.8')
+    expect(screen.getByText('Costo puesto en Lima').parentElement?.textContent).toMatch(/759\.20/)
+    expect(screen.getByText('Margen sugerido').parentElement?.textContent).toMatch(/25\s*%/)
+    expect(screen.getByText('Mínimo del rango').parentElement?.textContent).toMatch(/15\s*%/)
+    expect(screen.getByText('Precio de venta sugerido').parentElement?.textContent).toMatch(/1,?012\.27/)
   })
 
   it('en USD exige tipo de cambio y manda flete, seguro y aduana en soles si hay', () => {

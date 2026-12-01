@@ -5,6 +5,7 @@ import { FUENTES_COSTO_ITEM, type Origen } from '@/api/contratos'
 import { Button } from '@/components/ui/button'
 import { inputFormClass } from '@/components/ui/campoEstilos'
 import { useEscalaMargenes } from '@/features/configuracion/hooks/useMargenes'
+import { useTipoCambio } from '@/features/tipo-cambio/hooks/useTipoCambio'
 import { calcularCostoPuestoLima } from '@/lib/costoPuestoLima'
 import { formatearMoneda } from '@/lib/formatters/codigoCotizacion'
 import { aNumero } from '@/lib/numeroDecimal'
@@ -63,6 +64,21 @@ function filasDe(items: SolicitudItemInterno[]): Record<number, FormCosto> {
   return Object.fromEntries(items.map((i) => [i.idItem, formDe(i)]))
 }
 
+/** El tipo de cambio del día solo llena filas en USD que todavía están vacías. */
+function conTipoCambioDia(filas: Record<number, FormCosto>, tcDia: string): Record<number, FormCosto> {
+  if (!tcDia) return filas
+  let cambio = false
+  const next = { ...filas }
+  for (const id of Object.keys(filas)) {
+    const form = filas[Number(id)]
+    if (form?.moneda === 'USD' && form.tipoCambio.trim() === '') {
+      next[Number(id)] = { ...form, tipoCambio: tcDia }
+      cambio = true
+    }
+  }
+  return cambio ? next : filas
+}
+
 function claveItems(items: SolicitudItemInterno[]): string {
   return items.map((i) => `${i.idItem}:${i.tieneCosto}:${i.costoPuestoLima}:${i.fuente}:${i.origen}:${i.moneda}`).join('|')
 }
@@ -82,13 +98,20 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, enfocar, error
   const ancla = useRef<HTMLElement>(null)
   const [filas, setFilas] = useState<Record<number, FormCosto>>(() => filasDe(items))
   const [clave, setClave] = useState(() => claveItems(items))
+  const [tcPrevio, setTcPrevio] = useState('')
   const [intento, setIntento] = useState(false)
   const { data: escala, isFetched } = useEscalaMargenes()
+  const tipoCambioDia = useTipoCambio()
+  const tcDia = tipoCambioDia.data && tipoCambioDia.data.valor > 0 ? String(tipoCambioDia.data.valor) : ''
   const escalaVacia = isFetched && (!escala || escala.productos.length === 0)
   const claveActual = claveItems(items)
   if (claveActual !== clave) {
     setClave(claveActual)
-    setFilas(filasDe(items))
+    setFilas(conTipoCambioDia(filasDe(items), tcDia))
+  }
+  if (tcDia !== tcPrevio) {
+    setTcPrevio(tcDia)
+    if (tcDia) setFilas((prev) => conTipoCambioDia(prev, tcDia))
   }
 
   useLayoutEffect(() => {
@@ -100,7 +123,15 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, enfocar, error
   }, [enfocar])
 
   function cambiar(id: number, parcial: Partial<FormCosto>) {
-    setFilas((prev) => ({ ...prev, [id]: { ...prev[id], ...parcial } as FormCosto }))
+    setFilas((prev) => {
+      const actual = prev[id]
+      const siguiente = { ...actual, ...parcial } as FormCosto
+      if (siguiente.moneda === 'USD' && siguiente.tipoCambio.trim() === '' && tcDia) {
+        siguiente.tipoCambio = tcDia
+      }
+      if (parcial.moneda === 'PEN') siguiente.tipoCambio = ''
+      return { ...prev, [id]: siguiente }
+    })
   }
 
   function guardar() {
