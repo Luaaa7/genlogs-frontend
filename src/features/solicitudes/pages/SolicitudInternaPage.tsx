@@ -15,11 +15,13 @@ import { usePermisos } from '@/lib/permisos'
 import { solicitudDeRuta } from '../api/solicitudesInternasApi'
 import { AccionesSolicitud } from '../components/AccionesSolicitud'
 import { CostoPorItemPanel } from '../components/CostoPorItemPanel'
+import { DialogNoCotizable } from '../components/DialogNoCotizable'
 import { HistorialSolicitud } from '../components/HistorialSolicitud'
 import { ItemsSolicitud } from '../components/ItemsSolicitud'
 import { useAsignables } from '../hooks/useAsignables'
 import { useAccionesSolicitud, useDetalleSolicitud, useHistorialSolicitud, useItemsSolicitud } from '../hooks/useSolicitudInterna'
 import { puedeCotizar, rutaCotizarDesde } from '../lib/cotizarDesdeSolicitud'
+import { etiquetaMotivoNoCotizable, puedeMarcarNoCotizable } from '../lib/noCotizable'
 import { puedeActuar, ROL_JEFE } from '../lib/reglasSolicitud'
 
 const ESTADO: Record<EstadoSolicitud, { label: string; tono: EstadoBadgeTono }> = {
@@ -27,7 +29,7 @@ const ESTADO: Record<EstadoSolicitud, { label: string; tono: EstadoBadgeTono }> 
   EN_REVISION: { label: 'En búsqueda', tono: 'info' },
   EN_ESPERA_TERCERO: { label: 'En espera de proveedor', tono: 'accent' },
   COTIZADA: { label: 'Cotizada', tono: 'success' },
-  RECHAZADA: { label: 'Rechazada', tono: 'destructive' },
+  RECHAZADA: { label: 'No se pudo cotizar', tono: 'neutral' },
   CANCELADA: { label: 'Cancelada', tono: 'neutral' },
 }
 const PLAZO: Record<TipoPlazo, string> = { COMUN: 'Común', IMPORTADO: 'Importado', ESPECIAL: 'Especial' }
@@ -44,6 +46,7 @@ function Detalle() {
   const fila = (location.state as { solicitud?: SolicitudInternaResponse } | null)?.solicitud ?? null
   const [cambiada, setSolicitud] = useState(() => solicitudDeRuta(id, fila))
   const [enfocarCosto, setEnfocarCosto] = useState(false)
+  const [dialogoNoCotizable, setDialogoNoCotizable] = useState(false)
   const detalle = useDetalleSolicitud(id, cambiada === null)
   const solicitud = cambiada ?? detalle.data ?? null
   const { rol } = usePermisos()
@@ -53,8 +56,8 @@ function Detalle() {
   const historial = useHistorialSolicitud(id, solicitud !== null)
   const items = useItemsSolicitud(id, solicitud !== null)
   const asignables = useAsignables(esJefe && solicitud !== null)
-  const errorAccion = acciones.iniciar.error ?? acciones.pausar.error ?? acciones.reanudar.error ?? acciones.reclasificar.error ?? acciones.reasignar.error ?? acciones.guardarCostos.error
-  const ocupado = acciones.iniciar.isPending || acciones.pausar.isPending || acciones.reanudar.isPending || acciones.reclasificar.isPending || acciones.reasignar.isPending || acciones.guardarCostos.isPending
+  const errorAccion = acciones.iniciar.error ?? acciones.pausar.error ?? acciones.reanudar.error ?? acciones.reclasificar.error ?? acciones.reasignar.error ?? acciones.guardarCostos.error ?? acciones.marcarNoCotizable.error
+  const ocupado = acciones.iniciar.isPending || acciones.pausar.isPending || acciones.reanudar.isPending || acciones.reclasificar.isPending || acciones.reasignar.isPending || acciones.guardarCostos.isPending || acciones.marcarNoCotizable.isPending
   const mostrarCosto = solicitud?.estado === 'EN_REVISION'
 
   if (!solicitud) {
@@ -80,14 +83,56 @@ function Detalle() {
           </Link>
         </p>
       )}
-      {puedeCotizar(rol, solicitud) && (
-        <div>
-          <Button asChild>
-            <Link to={rutaCotizarDesde(solicitud.idSolicitud)}>Cotizar</Link>
-          </Button>
+      {(puedeCotizar(rol, solicitud) || puedeMarcarNoCotizable(rol, solicitud.estado)) && (
+        <div className="flex flex-wrap items-center gap-2">
+          {puedeCotizar(rol, solicitud) && (
+            <Button asChild>
+              <Link to={rutaCotizarDesde(solicitud.idSolicitud)}>Cotizar</Link>
+            </Button>
+          )}
+          {puedeMarcarNoCotizable(rol, solicitud.estado) && (
+            <Button
+              type="button"
+              variant="outline"
+              className="border-destructive/40 text-destructive hover:bg-destructive/10"
+              onClick={() => setDialogoNoCotizable(true)}
+            >
+              No se puede cotizar
+            </Button>
+          )}
         </div>
       )}
-      {errorAccion && <ErrorBanner message={mensajeError(errorAccion)} />}
+      <DialogNoCotizable
+        key={dialogoNoCotizable ? 'abierto' : 'cerrado'}
+        open={dialogoNoCotizable}
+        cargando={acciones.marcarNoCotizable.isPending}
+        error={acciones.marcarNoCotizable.error}
+        onCancel={() => {
+          if (acciones.marcarNoCotizable.isPending) return
+          setDialogoNoCotizable(false)
+          acciones.marcarNoCotizable.reset()
+        }}
+        onConfirm={(motivo, mensajeCliente) => {
+          acciones.marcarNoCotizable.mutate(
+            { motivo, mensajeCliente },
+            { onSuccess: () => setDialogoNoCotizable(false) },
+          )
+        }}
+      />
+      {errorAccion && !dialogoNoCotizable && <ErrorBanner message={mensajeError(errorAccion)} />}
+      {solicitud.estado === 'RECHAZADA' && (
+        <div role="status" className="rounded-xl border border-border bg-muted/60 p-4 text-sm">
+          <p className="font-medium text-foreground">No se pudo cotizar esta solicitud.</p>
+          <p className="mt-2">
+            <span className="text-muted-foreground">Motivo interno: </span>
+            {etiquetaMotivoNoCotizable(solicitud.motivoNoCotizable)}
+          </p>
+          <p className="mt-1">
+            <span className="text-muted-foreground">Mensaje para el cliente: </span>
+            {solicitud.mensajeCliente?.trim() || '—'}
+          </p>
+        </div>
+      )}
       <dl className="grid gap-2 rounded-xl border border-border bg-card p-5 text-sm sm:grid-cols-2">
         <Dato titulo="Cliente" valor={solicitud.cliente} />
         <Dato titulo="Plazo" valor={PLAZO[solicitud.tipoPlazo]} />

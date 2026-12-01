@@ -52,7 +52,7 @@ export function PedidoDetallePage() {
         </div>
 
         <div className="mt-8">
-          <BarraEstadosPedido estado={String(pedido.estado)} />
+          <BarraEstadosPedido estado={String(pedido.estado)} mensaje={pedido.mensajeNoCotizable} />
         </div>
 
         {pedido.idCotizacion != null ? (

@@ -8,6 +8,7 @@ import {
   rutaSolicitudIniciar,
   rutaSolicitudItemCosto,
   rutaSolicitudItems,
+  rutaSolicitudNoCotizable,
   rutaSolicitudPausar,
   rutaSolicitudReanudar,
   rutaSolicitudReasignar,
@@ -15,6 +16,7 @@ import {
   type EventoSolicitud,
   type ItemIdentificacion,
   type RegistrarCostoItemRequest,
+  type MarcarNoCotizableRequest,
   type PausarSolicitudRequest,
   type ReasignarSolicitudRequest,
   type ReclasificarSolicitudRequest,
@@ -101,6 +103,12 @@ function guardar(s: SolicitudInternaResponse): SolicitudInternaResponse {
 function conflicto(message: string): never {
   const error = new axios.AxiosError(message)
   error.response = { status: 409, data: { message }, statusText: 'Conflict', headers: {}, config: {} as never }
+  throw error
+}
+
+function invalido(message: string): never {
+  const error = new axios.AxiosError(message)
+  error.response = { status: 400, data: { message }, statusText: 'Bad Request', headers: {}, config: {} as never }
   throw error
 }
 
@@ -244,6 +252,28 @@ export const solicitudesInternasApi = {
       return guardar({ ...s, asignado: { idUsuario: body.idUsuario, nombreUsuario: `user${body.idUsuario}`, nombres: `Usuario ${body.idUsuario}` } })
     }
     const { data } = await axiosClient.patch<SolicitudInternaResponse>(rutaSolicitudReasignar(id), body)
+    return data
+  },
+  async marcarNoCotizable(id: number, body: MarcarNoCotizableRequest): Promise<SolicitudInternaResponse> {
+    if (usarMock) {
+      const s = leer(id) ?? conflicto('No se encontró la solicitud.')
+      if (CERRADA.has(s.estado)) conflicto('La solicitud ya está cerrada.')
+      const mensaje = body.mensajeCliente.trim()
+      if (mensaje.length < 10 || mensaje.length > 500) {
+        invalido('El mensaje para el cliente debe tener entre 10 y 500 caracteres.')
+      }
+      const motivos = ['PRODUCTO_NO_ENCONTRADO', 'SIN_PROVEEDOR', 'NO_IMPORTABLE', 'DESCONTINUADO', 'CLIENTE_NO_RESPONDE', 'OTRO']
+      if (!motivos.includes(body.motivo)) {
+        invalido('El motivo debe ser PRODUCTO_NO_ENCONTRADO, SIN_PROVEEDOR, NO_IMPORTABLE, DESCONTINUADO, CLIENTE_NO_RESPONDE u OTRO')
+      }
+      return guardar({
+        ...s,
+        estado: 'RECHAZADA',
+        motivoNoCotizable: body.motivo,
+        mensajeCliente: mensaje,
+      })
+    }
+    const { data } = await axiosClient.post<SolicitudInternaResponse>(rutaSolicitudNoCotizable(id), body)
     return data
   },
   async historial(id: number): Promise<EventoSolicitud[]> {

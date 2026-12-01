@@ -27,6 +27,8 @@ export interface Pedido {
   total?: number | null
   /** Cotización ya enviada al cliente para este pedido. Mientras la preparamos, no viene. */
   idCotizacion?: number | null
+  /** Cuando el pedido está RECHAZADA: texto que escribió el equipo interno. El motivo interno no viaja. */
+  mensajeNoCotizable?: string | null
   items?: PedidoItem[]
 }
 

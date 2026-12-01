@@ -1,13 +1,13 @@
 import { Check } from "lucide-react"
-import { ETAPAS_PEDIDO, avisoEstadoFinal, esEstadoFinalSinCotizar, etapaDelPedido, etiquetaEstado } from "../lib/estadoPedido"
+import { ETAPAS_PEDIDO, detalleEstadoFinal, esEstadoFinalSinCotizar, etapaDelPedido, tituloEstadoFinal } from "../lib/estadoPedido"
 
 /** Barra de seguimiento del pedido para el cliente: solo estados, sin fechas, horas ni colores de alerta (P9). */
-export function BarraEstadosPedido({ estado }: { estado: string }) {
+export function BarraEstadosPedido({ estado, mensaje }: { estado: string; mensaje?: string | null }) {
   if (esEstadoFinalSinCotizar(estado)) {
     return (
-      <p role="status" className="rounded-lg border border-border bg-muted px-4 py-3 text-sm">
-        <span className="font-semibold">{etiquetaEstado(estado)}.</span>{" "}
-        {avisoEstadoFinal(estado)}
+      <p role="status" className="rounded-lg border border-border bg-muted px-4 py-3 text-sm text-foreground">
+        <span className="font-semibold">{tituloEstadoFinal(estado)}.</span>{" "}
+        {detalleEstadoFinal(estado, mensaje)}
       </p>
     )
   }
