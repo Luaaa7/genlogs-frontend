@@ -1,10 +1,11 @@
-import { useId, useLayoutEffect, useRef, useState } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import type { FuenteCostoItem, RegistrarCostoItemRequest, SolicitudItemInterno } from '@/api/contratos/solicitudes'
 import { FUENTES_COSTO_ITEM, type Origen } from '@/api/contratos'
 import { Button } from '@/components/ui/button'
 import { inputFormClass } from '@/components/ui/campoEstilos'
 import { useEscalaMargenes } from '@/features/configuracion/hooks/useMargenes'
+import { useTipoCambio } from '@/features/tipo-cambio/hooks/useTipoCambio'
 import { calcularCostoPuestoLima } from '@/lib/costoPuestoLima'
 import { formatearMoneda } from '@/lib/formatters/codigoCotizacion'
 import { aNumero } from '@/lib/numeroDecimal'
@@ -84,12 +85,30 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, enfocar, error
   const [clave, setClave] = useState(() => claveItems(items))
   const [intento, setIntento] = useState(false)
   const { data: escala, isFetched } = useEscalaMargenes()
+  const tipoCambioDia = useTipoCambio()
+  const tcDia = tipoCambioDia.data && tipoCambioDia.data.valor > 0 ? String(tipoCambioDia.data.valor) : ''
   const escalaVacia = isFetched && (!escala || escala.productos.length === 0)
   const claveActual = claveItems(items)
   if (claveActual !== clave) {
     setClave(claveActual)
     setFilas(filasDe(items))
   }
+
+  useEffect(() => {
+    if (!tcDia) return
+    setFilas((prev) => {
+      let cambio = false
+      const next = { ...prev }
+      for (const id of Object.keys(prev)) {
+        const form = prev[Number(id)]
+        if (form?.moneda === 'USD' && form.tipoCambio.trim() === '') {
+          next[Number(id)] = { ...form, tipoCambio: tcDia }
+          cambio = true
+        }
+      }
+      return cambio ? next : prev
+    })
+  }, [tcDia, clave])
 
   useLayoutEffect(() => {
     if (!enfocar) return
@@ -100,7 +119,15 @@ export function CostoPorItemPanel({ items, ocupado, puedeGuardar, enfocar, error
   }, [enfocar])
 
   function cambiar(id: number, parcial: Partial<FormCosto>) {
-    setFilas((prev) => ({ ...prev, [id]: { ...prev[id], ...parcial } as FormCosto }))
+    setFilas((prev) => {
+      const actual = prev[id]
+      const siguiente = { ...actual, ...parcial } as FormCosto
+      if (siguiente.moneda === 'USD' && siguiente.tipoCambio.trim() === '' && tcDia) {
+        siguiente.tipoCambio = tcDia
+      }
+      if (parcial.moneda === 'PEN') siguiente.tipoCambio = ''
+      return { ...prev, [id]: siguiente }
+    })
   }
 
   function guardar() {

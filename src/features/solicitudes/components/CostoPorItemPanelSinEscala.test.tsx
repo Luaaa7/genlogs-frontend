@@ -4,6 +4,10 @@ import { MemoryRouter } from 'react-router-dom'
 import type { SolicitudItemInterno } from '@/api/contratos/solicitudes'
 import { CostoPorItemPanel } from './CostoPorItemPanel'
 
+vi.mock('@/features/tipo-cambio/hooks/useTipoCambio', () => ({
+  useTipoCambio: () => ({ data: null }),
+}))
+
 vi.mock('@/features/configuracion/hooks/useMargenes', () => ({
   useEscalaMargenes: () => ({ data: { productos: [], servicios: [] }, isFetched: true }),
 }))
