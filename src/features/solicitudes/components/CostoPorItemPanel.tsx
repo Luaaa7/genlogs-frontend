@@ -7,7 +7,9 @@ import { inputFormClass } from '@/components/ui/campoEstilos'
 import { useEscalaMargenes } from '@/features/configuracion/hooks/useMargenes'
 import { useTipoCambio } from '@/features/tipo-cambio/hooks/useTipoCambio'
 import { calcularCostoPuestoLima } from '@/lib/costoPuestoLima'
+import { convertirMoneda } from '@/lib/convertirMoneda'
 import { formatearMoneda } from '@/lib/formatters/codigoCotizacion'
+import { simboloMoneda } from '@/lib/formatters/currency'
 import { aNumero } from '@/lib/numeroDecimal'
 import { precioDesdeCosto, reglaProducto, textoPorcentaje } from '@/lib/margenes'
 
@@ -81,6 +83,15 @@ function conTipoCambioDia(filas: Record<number, FormCosto>, tcDia: string): Reco
 
 function claveItems(items: SolicitudItemInterno[]): string {
   return items.map((i) => `${i.idItem}:${i.tieneCosto}:${i.costoPuestoLima}:${i.fuente}:${i.origen}:${i.moneda}`).join('|')
+}
+
+/** El puesto en Lima se guarda en soles. Si el costo se escribió en USD, se muestra también en dólares. */
+function textoPuestoYVenta(soles: number, moneda: 'PEN' | 'USD', tipoCambio: number | null): { principal: string; equivalente: string | null } {
+  const enSoles = formatearMoneda(soles, 'PEN')
+  if (moneda !== 'USD') return { principal: enSoles, equivalente: null }
+  const dolares = convertirMoneda(soles, 'PEN', 'USD', tipoCambio)
+  if (dolares == null) return { principal: enSoles, equivalente: null }
+  return { principal: formatearMoneda(dolares, 'USD'), equivalente: enSoles }
 }
 
 export type CostoItemAGuardar = RegistrarCostoItemRequest & { idItem: number }
@@ -235,9 +246,22 @@ function FilaCosto({
             <input id={`${id}-fuente-otro`} className={`${inputFormClass} mt-1`} maxLength={80} value={form.fuenteDetalle} onChange={(e) => onChange({ fuenteDetalle: e.target.value })} aria-invalid={faltaOtro} />
           </label>
         )}
-        <label className="text-sm text-foreground" htmlFor={`${id}-costo`}>Costo
-          <input id={`${id}-costo`} type="number" min={0} step="0.01" inputMode="decimal" className={`${inputFormClass} mt-1 text-right tabular-nums`} value={form.precio} onChange={(e) => onChange({ precio: e.target.value })} />
-        </label>
+        <div>
+          <label className="text-sm text-foreground" htmlFor={`${id}-costo`}>Costo</label>
+          <span className="mt-1 flex items-center gap-2">
+            <input
+              id={`${id}-costo`}
+              type="number"
+              min={0}
+              step="0.01"
+              inputMode="decimal"
+              className={`${inputFormClass} flex-1 text-right tabular-nums`}
+              value={form.precio}
+              onChange={(e) => onChange({ precio: e.target.value })}
+            />
+            <span className="w-6 shrink-0 text-sm text-muted-foreground" aria-hidden="true">{simboloMoneda(form.moneda)}</span>
+          </span>
+        </div>
         <label className="text-sm text-foreground" htmlFor={`${id}-moneda`}>Moneda
           <select id={`${id}-moneda`} className={`${inputFormClass} mt-1`} value={form.moneda} onChange={(e) => onChange({ moneda: e.target.value as 'PEN' | 'USD' })}>
             <option value="PEN">PEN</option>
@@ -270,14 +294,12 @@ function FilaCosto({
       {faltaTc && <p role="alert" className="text-sm text-destructive">El tipo de cambio es obligatorio si la moneda no es PEN.</p>}
       {faltaOrigen && <p role="alert" className="text-sm text-destructive">Elige el origen.</p>}
       <dl className="grid grid-cols-[1fr_auto] gap-y-1 border-t border-border pt-3 text-sm">
-        <dt className="text-muted-foreground">Costo puesto en Lima</dt>
-        <dd className="text-right tabular-nums">{puesto != null && puesto > 0 ? formatearMoneda(puesto, 'PEN') : '—'}</dd>
+        <FilaMonto etiqueta="Costo puesto en Lima" soles={puesto != null && puesto > 0 ? puesto : null} moneda={form.moneda} tipoCambio={tipoCambio} />
         <dt className="text-muted-foreground">Margen sugerido</dt>
         <dd className="text-right tabular-nums">{regla ? textoPorcentaje(regla.sugerido) : '—'}</dd>
         <dt className="text-muted-foreground">Mínimo del rango</dt>
         <dd className="text-right tabular-nums">{regla ? textoPorcentaje(regla.minimo) : '—'}</dd>
-        <dt className="text-muted-foreground">Precio de venta sugerido</dt>
-        <dd className="text-right font-medium tabular-nums">{precioSugerido != null ? formatearMoneda(precioSugerido, 'PEN') : '—'}</dd>
+        <FilaMonto etiqueta="Precio de venta sugerido" soles={precioSugerido} moneda={form.moneda} tipoCambio={tipoCambio} destacado />
       </dl>
       {faltaEscala && (
         <p role="status" className="text-sm text-muted-foreground">
@@ -286,5 +308,32 @@ function FilaCosto({
         </p>
       )}
     </fieldset>
+  )
+}
+
+function FilaMonto({
+  etiqueta, soles, moneda, tipoCambio, destacado = false,
+}: {
+  etiqueta: string
+  soles: number | null
+  moneda: 'PEN' | 'USD'
+  tipoCambio: number | null
+  destacado?: boolean
+}) {
+  const montos = soles != null ? textoPuestoYVenta(soles, moneda, tipoCambio) : null
+  return (
+    <>
+      <dt className="text-muted-foreground">{etiqueta}</dt>
+      <dd className={`text-right tabular-nums ${destacado ? 'font-medium' : ''}`}>
+        {montos == null ? '—' : (
+          <>
+            {montos.principal}
+            {montos.equivalente && (
+              <span className="mt-0.5 block text-xs font-normal text-muted-foreground">{montos.equivalente}</span>
+            )}
+          </>
+        )}
+      </dd>
+    </>
   )
 }

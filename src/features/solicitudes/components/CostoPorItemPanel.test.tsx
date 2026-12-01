@@ -94,17 +94,21 @@ describe('CostoPorItemPanel', () => {
     ])
   })
 
-  it('en USD toma el tipo de cambio del día y muestra el costo en soles y el margen', () => {
+  it('en USD toma el tipo de cambio del día y muestra el costo en dólares y el equivalente en soles', () => {
     tipoCambioDia.mockReturnValue({ data: { valor: 3.8 } })
     pintar([{ ...item, descripcion: 'Adaptador', moneda: 'USD' }])
     fireEvent.change(screen.getByLabelText('Costo'), { target: { value: '199.79' } })
     fireEvent.change(screen.getByLabelText('Fuente'), { target: { value: 'PROVEEDOR' } })
     fireEvent.change(screen.getByLabelText('Origen'), { target: { value: 'NACIONAL' } })
     expect((screen.getByLabelText('Tipo de cambio') as HTMLInputElement).value).toBe('3.8')
-    expect(screen.getByText('Costo puesto en Lima').parentElement?.textContent).toMatch(/759\.20/)
+    const puesto = screen.getByText('Costo puesto en Lima').parentElement?.textContent ?? ''
+    expect(puesto).toMatch(/\$\s*199\.79/)
+    expect(puesto).toMatch(/S\/\s*759\.20/)
     expect(screen.getByText('Margen sugerido').parentElement?.textContent).toMatch(/25\s*%/)
     expect(screen.getByText('Mínimo del rango').parentElement?.textContent).toMatch(/15\s*%/)
-    expect(screen.getByText('Precio de venta sugerido').parentElement?.textContent).toMatch(/1,?012\.27/)
+    const venta = screen.getByText('Precio de venta sugerido').parentElement?.textContent ?? ''
+    expect(venta).toMatch(/\$/)
+    expect(venta).toMatch(/1,?012\.27/)
   })
 
   it('en USD exige tipo de cambio y manda flete, seguro y aduana en soles si hay', () => {
