@@ -110,7 +110,9 @@ describe("Detalle de cotización como documento B2B", () => {
       const boton = await screen.findByRole("button", { name: "Imprimir / PDF" })
       expect(boton.className).toContain("print:hidden")
       expect(screen.getByRole("link", { name: /volver a mis cotizaciones/i }).className).toContain("print:hidden")
-      expect(screen.getByLabelText(/comentario/i).closest("div[class*='print:hidden']")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Sí, acepto la cotización" }).closest("div[class*='print:hidden']")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Quiero cambios" }).closest("div[class*='print:hidden']")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "No acepto la cotización" }).closest("div[class*='print:hidden']")).toBeTruthy()
     })
   })
 
@@ -174,8 +176,9 @@ describe("Detalle de cotización como documento B2B", () => {
 
     it("aceptada sin OC de un RUC deja adjuntar número y PDF", async () => {
       pintar({ ...aceptada, ordenCompra: null })
-      expect(await screen.findByRole("button", { name: "Enviar mi OC" })).toBeTruthy()
+      expect(await screen.findByRole("button", { name: "Sí, acepto la cotización" })).toBeTruthy()
       expect(screen.getByLabelText("N.º de tu orden de compra")).toBeTruthy()
+      expect(screen.getByRole("button", { name: "Elige el PDF" })).toBeTruthy()
     })
 
     it("con DNI no pide OC ni al aceptar ni después", async () => {
@@ -183,9 +186,9 @@ describe("Detalle de cotización como documento B2B", () => {
         nombre: "Rosa", correo: "rosa@x.pe", perfilCompleto: true, empresa: "Rosa Quispe", tipoDocumento: "DNI",
       })
       pintar({ ...aceptada, estado: "Enviada", codigoEstado: "ENVIADA", puedeDecidir: true })
-      await screen.findByRole("button", { name: "Aprobar cotización" })
+      await screen.findByRole("button", { name: "Sí, acepto la cotización" })
       expect(screen.queryByLabelText("N.º de tu orden de compra")).toBeNull()
-      expect(screen.queryByRole("button", { name: "Enviar mi OC" })).toBeNull()
+      expect(screen.queryByRole("button", { name: "Elige el PDF" })).toBeNull()
     })
 
     it("en cotizaciones no aceptadas no hay aviso", async () => {

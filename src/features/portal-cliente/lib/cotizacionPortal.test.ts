@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { avisoOrdenTrasAceptar, cantidadConUnidad, diasParaVencer, estaAceptada, puedeDecidir, tonoEstadoCotizacion } from "./cotizacionPortal"
+import { avisoOrdenTrasAceptar, avisoTrasPedirCambios, avisoTrasRechazar, cantidadConUnidad, diasParaVencer, estaAceptada, puedeDecidir, tonoEstadoCotizacion } from "./cotizacionPortal"
 
 const hoy = new Date("2026-11-12T10:00:00")
 
@@ -119,6 +119,32 @@ describe("avisoOrdenTrasAceptar", () => {
       ordenCompra: { numero: "0008-10", estado: "Registrada" },
     })).toBeNull()
     expect(avisoOrdenTrasAceptar({ codigoEstado: "APROBADA", ordenCompra: null })).toBeNull()
+  })
+})
+
+describe("avisoTrasPedirCambios", () => {
+  it("en negociación avisa que se recibió el pedido", () => {
+    expect(avisoTrasPedirCambios({ estado: "En negociación", codigoEstado: "EN_NEGOCIACION" })).toBe(
+      "Recibimos tu pedido de cambios. Te enviaremos una nueva propuesta.",
+    )
+    expect(avisoTrasPedirCambios({ estado: "En negociación" })).toBe(
+      "Recibimos tu pedido de cambios. Te enviaremos una nueva propuesta.",
+    )
+  })
+
+  it("en enviada no hay aviso", () => {
+    expect(avisoTrasPedirCambios({ codigoEstado: "ENVIADA", estado: "Enviada" })).toBeNull()
+  })
+})
+
+describe("avisoTrasRechazar", () => {
+  it("en rechazada avisa que no se aceptó", () => {
+    expect(avisoTrasRechazar({ estado: "Rechazada", codigoEstado: "RECHAZADA" })).toBe("No aceptaste esta cotización.")
+    expect(avisoTrasRechazar({ estado: "Rechazada" })).toBe("No aceptaste esta cotización.")
+  })
+
+  it("en enviada no hay aviso", () => {
+    expect(avisoTrasRechazar({ codigoEstado: "ENVIADA", estado: "Enviada" })).toBeNull()
   })
 })
 

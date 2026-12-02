@@ -6,6 +6,7 @@ import { axiosClient } from "./axiosClient"
  * GET  /portal/cotizaciones/:id        → CotizacionPortal (con líneas)
  * POST /portal/cotizaciones/:id/aprobar  { motivo?, numeroOcCliente? } → CotizacionPortal
  * POST /portal/cotizaciones/:id/rechazar { motivo? } → CotizacionPortal
+ * POST /portal/cotizaciones/:id/cambios  { motivo } → CotizacionPortal (EN_NEGOCIACION)
  * POST /portal/cotizaciones/:id/oc-cliente  multipart { numeroOcCliente?, archivo? } → CotizacionPortal
  * Nunca trae margen, costo ni proveedor (RNF-34). Si ya no se puede decidir responde 400 con message.
  */
@@ -74,6 +75,8 @@ export const portalCotizacionesApi = {
   },
   rechazar: (id: number, motivo?: string) =>
     axiosClient.post<CotizacionPortal>(`${base}/${id}/rechazar`, { motivo: motivo ?? null }).then(({ data }) => data),
+  pedirCambios: (id: number, motivo: string) =>
+    axiosClient.post<CotizacionPortal>(`${base}/${id}/cambios`, { motivo }).then(({ data }) => data),
   registrarOcCliente: (id: number, oc: OcClientePortal) =>
     axiosClient.post<CotizacionPortal>(`${base}/${id}/oc-cliente`, formOcCliente(oc)).then(({ data }) => data),
 }

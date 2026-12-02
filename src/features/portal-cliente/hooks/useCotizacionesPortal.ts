@@ -19,14 +19,15 @@ export function useCotizacionPortal(id: number | undefined) {
   })
 }
 
-/** Aprobar o rechazar; al terminar refresca la cotización, la lista y los pedidos. */
+/** Aceptar, pedir cambios o no aceptar; al terminar refresca la cotización, la lista y los pedidos. */
 export function useDecidirCotizacion(id: number) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
       decision, motivo, numeroOcCliente, archivo,
-    }: { decision: "aprobar" | "rechazar"; motivo?: string } & OcClientePortal) => {
-      if (decision !== "aprobar") return portalCotizacionesApi.rechazar(id, motivo)
+    }: { decision: "aprobar" | "rechazar" | "cambios"; motivo?: string } & OcClientePortal) => {
+      if (decision === "rechazar") return portalCotizacionesApi.rechazar(id, motivo)
+      if (decision === "cambios") return portalCotizacionesApi.pedirCambios(id, motivo ?? "")
       if (numeroOcCliente || archivo) {
         return portalCotizacionesApi.aprobar(id, motivo, { numeroOcCliente, archivo })
       }
