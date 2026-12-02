@@ -1,5 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { vitrinaApi, type ConvertirProductoRequest, type ImagenProductoRequest } from "@/api/vitrinaApi"
+import { vitrinaApi, type ConvertirProductoRequest, type FuenteImagen, type ImagenProductoRequest } from "@/api/vitrinaApi"
 import type { EstadoPublicacion } from "@/api/contratos/enumeraciones"
 import { listarCategoriasProducto } from "@/api/categoriasApi"
 import { listarUnidadesMedida } from "@/api/unidadesMedidaApi"
@@ -30,6 +30,18 @@ export function useAgregarImagen(id: number) {
   const qc = useQueryClient()
   return useMutation({
     mutationFn: (body: ImagenProductoRequest) => vitrinaApi.agregarImagen(id, body),
+    onSuccess: (p) => {
+      qc.setQueryData([...CLAVE, "detalle", id], p)
+      qc.invalidateQueries({ queryKey: [...CLAVE, "lista"] })
+    },
+  })
+}
+
+/** Verifica una foto que el producto ya tiene (subida desde el catálogo): la misma pasa a la landing y al portal. */
+export function useVerificarImagen(id: number) {
+  const qc = useQueryClient()
+  return useMutation({
+    mutationFn: ({ idImagen, fuente }: { idImagen: number; fuente: FuenteImagen }) => vitrinaApi.verificarImagen(id, idImagen, fuente),
     onSuccess: (p) => {
       qc.setQueryData([...CLAVE, "detalle", id], p)
       qc.invalidateQueries({ queryKey: [...CLAVE, "lista"] })

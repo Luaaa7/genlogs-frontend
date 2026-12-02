@@ -90,6 +90,12 @@ export const vitrinaApi = {
     const { data } = await axiosClient.post<ProductoVitrina>(`${RUTA}/${id}/imagenes`, body)
     return data
   },
+  /** Verifica una foto que el producto ya tiene (p. ej. del catálogo de repuestos), sin volver a subirla. */
+  async verificarImagen(id: number, idImagen: number, fuente: FuenteImagen): Promise<ProductoVitrina> {
+    if (usarMock) return vitrinaMock.verificarImagen(id, idImagen, fuente)
+    const { data } = await axiosClient.post<ProductoVitrina>(`${RUTA}/${id}/imagenes/${idImagen}/verificar`, { fuente })
+    return data
+  },
   async accion(id: number, accion: "publicar" | "ocultar" | "retirar" | "verificar"): Promise<ProductoVitrina> {
     if (usarMock) return vitrinaMock.accion(id, accion)
     const { data } = await axiosClient.post<ProductoVitrina>(`${RUTA}/${id}/${accion}`)

@@ -1,6 +1,7 @@
-import type { CSSProperties } from "react"
+import { useState, type CSSProperties } from "react"
 import { Check, Clock, Plus, ShieldCheck } from "lucide-react"
 import { formatCurrency } from "@/lib/formatters/currency"
+import { imagenCloudinary } from "@/lib/imagenCloudinary"
 import { textoPlazoEntrega } from "@/lib/plazoEntrega"
 import { cn } from "@/lib/utils/utils"
 import { ENTRADA_TARJETA } from "../../lib/estilosTarjeta"
@@ -21,11 +22,15 @@ interface Props {
 }
 
 /**
- * Repuesto de la vitrina. Con `urlImagen` muestra la foto real; sin foto, una composición técnica
- * (dibujo de la familia de la categoría sobre retícula + logotipo de la marca), nunca una foto inventada.
+ * Repuesto de la vitrina. Con `urlImagen` muestra la foto real (la misma verificada que ve la landing);
+ * sin foto, o si la foto no carga, una composición técnica (dibujo de la familia de la categoría sobre
+ * retícula + logotipo de la marca), nunca una foto inventada.
  */
 export function TarjetaProducto({ repuesto: r, enPedido, onAgregar, style }: Props) {
   const { titulo, numeroParte } = partesNombre(r)
+  // Se recuerda la URL que falló: si el repuesto cambia de foto, se vuelve a intentar.
+  const [fallida, setFallida] = useState<string | null>(null)
+  const foto = r.urlImagen && r.urlImagen !== fallida ? r.urlImagen : null
   return (
     <li
       style={style}
@@ -35,10 +40,17 @@ export function TarjetaProducto({ repuesto: r, enPedido, onAgregar, style }: Pro
         ENTRADA_TARJETA,
       )}
     >
-      <div className={cn("relative overflow-hidden border-b border-slate-200 dark:border-white/10", r.urlImagen ? "h-32" : "h-24")}>
-        {r.urlImagen ? (
+      <div className={cn("relative overflow-hidden border-b border-slate-200 dark:border-white/10", foto ? "h-32" : "h-24")}>
+        {foto ? (
           <div className="flex h-full items-center justify-center bg-white p-3">
-            <img src={r.urlImagen} alt={r.nombre} loading="lazy" className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+            <img
+              src={imagenCloudinary(foto, 400)}
+              alt={r.nombre}
+              loading="lazy"
+              decoding="async"
+              onError={() => setFallida(foto)}
+              className="max-h-full max-w-full object-contain transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100"
+            />
           </div>
         ) : (
           <div className="relative h-full [background-image:linear-gradient(rgba(30,58,95,.06)_1px,transparent_1px),linear-gradient(90deg,rgba(30,58,95,.06)_1px,transparent_1px),linear-gradient(135deg,#EEF3F8,#DCE7F3)] [background-size:16px_16px,16px_16px,100%_100%] dark:[background-image:linear-gradient(rgba(255,255,255,.04)_1px,transparent_1px),linear-gradient(90deg,rgba(255,255,255,.04)_1px,transparent_1px),linear-gradient(135deg,#132A4A,#0B1A33)]">
